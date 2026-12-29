@@ -83,6 +83,25 @@ function flowScene(canvas) {
     ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,width,height);
     ctx.drawImage(layer,0,0);ctx.setTransform(scale,0,0,scale,0,0);
     ctx.globalCompositeOperation='lighter';
+    // Trace a slice across each curved surface and illuminate the history behind it.
+    for(let q=0;q<4;q++){
+      let u=(t*.064+.26+q*.047)%1;
+      for(let strip=0;strip<10;strip++){
+        let age=strip/10, at=u-.1*age;
+        if(at<0)continue;
+        ctx.beginPath();
+        for(let n=0;n<=42;n++){
+          const [x,y]=pos(q,at,n/21-1);
+          ctx.lineTo(x,y);
+        }
+        ctx.lineWidth=strip===0?1.65:7;
+        ctx.strokeStyle='rgba('+colors[q]+','+(strip===0?.76:.07*(1-age))+')';ctx.stroke();
+      }
+      for(let v of [-1,1]){
+        let [x,y]=pos(q,u,v);halo(ctx,x,y,18,colors[q],.78);
+        ctx.fillStyle='#fff5df';ctx.beginPath();ctx.arc(x,y,2.4,0,PI*2);ctx.fill()
+      }
+    }
     for(let j=0;j<175;j++){
       const q=j%4,v=sin(j*103)*.99,u=(j*.61803+t*(.033+(j%7)*.003))%1;
       let [x,y,k]=pos(q,u,v);

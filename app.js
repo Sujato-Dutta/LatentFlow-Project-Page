@@ -6,10 +6,10 @@ function playIcon(b,running,name){
   b.innerHTML='<svg class="ico"><use href="#'+(running?'pause':'play')+'"/></svg>';
   b.title=(running?'Pause ':'Play ')+name;b.setAttribute('aria-label',b.title);
 }
-function choices(selector,fn){
+function choices(selector,fn,initial=0){
   const buttons=$$(selector+' button');
   function choose(i){buttons.forEach((b,n)=>b.setAttribute('aria-pressed',String(i===n)));fn(i)}
-  buttons.forEach((b,n)=>b.onclick=()=>choose(n));choose(0);return choose;
+  buttons.forEach((b,n)=>b.onclick=()=>choose(n));choose(initial);return choose;
 }
 const menu=$('#menu'),toc=$('#toc');
 function showMenu(v){toc.classList.toggle('open',v);menu.setAttribute('aria-expanded',String(v))}
@@ -18,6 +18,7 @@ document.addEventListener('click',e=>{if(!menu.contains(e.target))showMenu(false
 document.addEventListener('keydown',e=>{if(e.key==='Escape')showMenu(false)});
 const links=$$('#toc a');
 function section(){
+  $('.progress').style.transform='scaleX('+((window.scrollY||0)/Math.max(1,(document.documentElement.scrollHeight||innerHeight)-innerHeight))+')';
   const current=links.filter(a=>$(a.hash).getBoundingClientRect().top<innerHeight*.34).pop()||links[0];
   links.forEach(a=>{if(current===a)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')})
 }
@@ -67,7 +68,7 @@ document.addEventListener('visibilitychange',playback);playback();
 let lengthIndex=0;
 const svg=(w,h,desc,body)=>'<svg role="img" aria-label="'+desc+'" viewBox="0 0 '+w+' '+h+'" xmlns="http://www.w3.org/2000/svg">'+body+'</svg>';
 function label(x,y,t,c='#c8bcac',size=15,anchor='middle'){
-  return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="'+anchor+'" fill="'+c+'" font-family="Segoe UI,Arial,sans-serif">'+t+'</text>'
+  return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="'+anchor+'" fill="'+c+'" font-family="Inter,Arial,sans-serif">'+t+'</text>'
 }
 function path(d,c,w=1,attrs=''){
   return '<path d="'+d+'" stroke="'+c+'" stroke-width="'+w+'" fill="none" stroke-linejoin="round" stroke-linecap="round" '+attrs+'/>'
@@ -90,12 +91,19 @@ function signal(){
     let tx=px+(j?12:-12);
     s+=path('M'+px+' '+(py-6)+'V29L'+tx+' 21',c,1)+label(tx,15,'h '+(k+1),c,14)
   });
+  const hour=Math.round(+$('#hour').value),xx=x(hour-.5);
+  const left=Math.floor((hour-1)/p)*p;
+  s='<rect x="'+x(left)+'" y="29" width="'+(x(p)-x(0))+'" height="'+(H-60)+'" fill="#56d6e01a"/>'+s;
+  s+=path('M'+xx+' 29V'+(H-31),'#fff3ce99',1.4);
+  series.forEach((arr,k)=>{s+=dot(xx,y(arr[hour-1]),5,k?cool:warm)+dot(xx,y(arr[hour-1]),2,ivory)});
+  $('#hourRead').textContent='Hour '+hour+' · Patch '+(1+left/p);
   box.innerHTML=svg(W,H,'96 ETTh1 hours grouped into '+(96/p)+' patches. On day one, temperature peaks at hour 16 and load peaks at hour 24.',s);
-  $('#patchText').textContent=[
+  const message=[
     'At 16 hours per patch, we get six tokens per channel. The first patch ends at the temperature peak. The next one contains the load peak.',
     'At 32 hours per patch, we get three tokens per channel. Both peaks now fall in the first patch, together with the eight hours that follow the load peak.',
     'At 48 hours per patch, we get two tokens per channel. Each summarizes two complete days. The first token covers both peaks and the following day’s fluctuations.'
-  ][lengthIndex]
+  ][lengthIndex];
+  if($('#patchText').textContent!==message)$('#patchText').textContent=message
 }
 choices('#resolution',i=>{lengthIndex=i;signal()});
 new ResizeObserver(signal).observe($('#signal'));
@@ -107,56 +115,6 @@ const steps=[
   'We project each view to the forecast horizon and decode it. At each patch length, we weight these futures by the energy in the views and the horizon, then add them together.',
   'We combine the multiscale forecasts with linear forecasts to obtain the extension. A learned gate blends it with the frozen reference for each window. We use validation error to choose between this blend and the reference alone.'
 ];
-let stage=0,methodRun=!reduce,timer,methodVisible=false;
-function diagram(){
-  const el=$('#diagram'),mobile=el.clientWidth<570,W=mobile?350:940,h=mobile?255:275,mid=125;
-  const cols=[warm,cool,'#ad99ff','#ff887f'];
-  const left=mobile?58:164,right=W-left,start=mobile?94:255,end=W-start,rows=[44,98,152,206];
-  let s='';
-  function wire(d,c,active){
-    s+=path(d,c+(active?'a6':'47'),1.4);
-    if(active)s+=path(d,ivory,2.6,'pathLength="101" class="pulse"')
-  }
-  function wave(x1,x2,y,i,c,amp){
-    let d='';
-    for(let j=0;j<=84;j++){const u=j/84;d+=(j?'L':'M')+(x1+u*(x2-x1))+' '+(y+amp*(.62*Math.sin(11*u+i)+.2*Math.sin(23*u+i*3)+.16*Math.sin(51*u)))}
-    s+=path(d,c,1.9)
-  }
-  s+=label(left/2,88,'History',ivory,mobile?13:17)+label(W-left/2,88,'Forecast',ivory,mobile?13:17);
-  wave(1,left,mid,1,ivory,23);wave(right,W-1,mid,2,warm,18);
-  rows.forEach((y,i)=>{
-    let c=cols[i];
-    wire('M'+left+' 125C'+(left+23)+' 125 '+(start-22)+' '+y+' '+start+' '+y,c,stage===0);
-    wire('M'+end+' '+y+'C'+(end+22)+' '+y+' '+(right-23)+' 125 '+right+' 125',c,stage===2||stage===3);
-    const q=(end-start)*.36;
-    wave(start,start+q,y,i,c,13);
-    for(let j=0;j<6;j++){
-      const dx=(end-start-2*q)/6;
-      s+='<rect x="'+(start+q+dx*j+1)+'" y="'+(y-13)+'" rx="1.5" width="'+(dx-2)+'" height="26" stroke="'+c+'99" fill="'+c+(stage===1?'aa':'32')+'"/>'
-    }
-    wave(end-q,end,y,i+2,c,10);
-    if(!mobile)s+=label(start-15,y-12,'Z'+'₁₂₃₄'[i],c,17);
-    if(stage===1||stage===2)wire('M'+(stage===1?start:start+q)+' '+(y+17)+'H'+(stage===1?end-q:end),c,true);
-  });
-  wire('M'+left+' 125V245H'+right+'V125',warm,stage===3);
-  s+='<rect x="'+(W/2-73)+'" y="230" width="146" height="26" rx="5" fill="#241c14" stroke="#987346"/>'+label(W/2,248,'Frozen AVP',warm,15);
-  s+=dot(left,125,4,ivory)+dot(right,125,6,warm)+dot(right,125,3,'#34210e');
-  el.innerHTML=svg(W,h,'Four temporal views pass through shared patch blocks, then merge into a forecast alongside a frozen AVP path.',s);
-  $('#stageText').textContent=steps[stage]
-}
-const selectStage=choices('.stages',i=>{stage=i;diagram()});
-function methodPlayback(){
-  clearInterval(timer);
-  if(methodRun&&methodVisible&&!document.hidden)timer=setInterval(()=>selectStage((stage+1)%4),9500);
-  $('#pipeline').classList.toggle('paused',!methodRun||!methodVisible);
-  playIcon($('#toggleMethod'),methodRun,'walkthrough')
-}
-$$('.stages button').forEach(b=>b.addEventListener('click',()=>{methodRun=false;methodPlayback()}));
-$('#toggleMethod').onclick=()=>{methodRun=!methodRun;methodPlayback()};
-document.addEventListener('visibilitychange',methodPlayback);
-new ResizeObserver(diagram).observe($('#diagram'));
-new IntersectionObserver(([e])=>{methodVisible=e.isIntersecting;methodPlayback()}).observe($('#pipeline'));methodPlayback();
-
 // Hand-placed points for the distance illustration. No experimental inputs.
 const points=[
  [-1.25,.55,.1],[-1.04,.66,.36],[-.88,.4,.08],[-1.36,.24,.32],[-1.25,.87,-.17],[-.99,.99,.25],[-.68,.7,.21],
@@ -180,10 +138,12 @@ function connect(){
   $('#threshold').textContent=r.toFixed(2);
   $('#nGroups').textContent=labels.length+(labels.length===1?' group':' groups');
   $('#near').textContent='The nearest history to '+pid(idx)+' is '+pid(nearest)+', at distance '+dmin.toFixed(3)+'. '+(dmin<=r?'The two share an edge.':'The cutoff leaves them apart.');
+  $('#distanceMath').textContent='d('+pid(idx)+', '+pid(nearest)+') = √('+
+    points[idx].map((v,k)=>Math.abs(v-points[nearest][k]).toFixed(2)+'²').join(' + ')+')';
   drawCloud()
 }
 function drawCloud(){
-  const w=cloud.clientWidth,h=cloud.clientHeight,scale=Math.min(w/3.95,h/3.7),ratio=Math.min(devicePixelRatio,2);
+  const w=cloud.clientWidth,h=cloud.clientHeight,scale=Math.min(w/4.4,h/4.0),ratio=Math.min(devicePixelRatio,2);
   cloud.width=w*ratio;cloud.height=h*ratio;ctx.scale(ratio,ratio);
   const a=angle+.32,b=tilt+.28,{sin,cos}=Math;
   function project([x,y,z]){
@@ -198,7 +158,7 @@ function drawCloud(){
     line(project([j*.38,-1.1,-1.2]),project([j*.38,-1.1,1.2]),'#f6c38725')
   }
   const origin=project([-1.52,-1.1,-1.2]);
-  ctx.font='italic 16px Georgia';ctx.textAlign='center';ctx.fillStyle='#d6bd9c';
+  ctx.font='italic 16px Newsreader, Georgia';ctx.textAlign='center';ctx.fillStyle='#d6bd9c';
   [[1.52,-1.1,-1.2],[-1.52,1.15,-1.2],[-1.52,-1.1,1.2]].forEach((p,i)=>{
     const end=project(p);line(origin,end,'#ffdfa666');ctx.fillText(['x','y','z'][i],end[0],end[1]+(i===1?-6:15))
   });
@@ -213,8 +173,15 @@ function drawCloud(){
     ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fillStyle=color(i);ctx.shadowColor=color(i);ctx.shadowBlur=13;ctx.fill();ctx.shadowBlur=0;
     ctx.beginPath();ctx.arc(x-r*.22,y-r*.22,r*.42,0,tau);ctx.fillStyle='#fff7ddad';ctx.fill();
   }
-  const [x,y]=coords[idx];ctx.strokeStyle=ivory;ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(x,y,13,0,tau);ctx.stroke();
-  ctx.font='16px Georgia';ctx.fillStyle=ivory;ctx.fillText(pid(idx),x,y-20)
+  const [x,y]=coords[idx];
+  const R=+radius.value*scale*coords[idx][2];
+  const globe=ctx.createRadialGradient(x,y,0,x,y,Math.max(.1,R));
+  globe.addColorStop(0,'#8eddff05');globe.addColorStop(.86,'#82c9ff16');globe.addColorStop(1,'#b0edff33');
+  ctx.beginPath();ctx.arc(x,y,R,0,tau);ctx.fillStyle=globe;ctx.fill();
+  ctx.strokeStyle='#9cdeff60';ctx.stroke();ctx.setLineDash([3,5]);
+  ctx.beginPath();ctx.ellipse(x,y,R,R*.31,-.28,0,tau);ctx.stroke();ctx.setLineDash([]);
+  ctx.strokeStyle=ivory;ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(x,y,13,0,tau);ctx.stroke();
+  ctx.font='16px Newsreader, Georgia';ctx.fillStyle=ivory;ctx.fillText(pid(idx),x,y-20)
 }
 radius.oninput=point.onchange=connect;connect();
 orbit(cloud,$('#resetCloud'),(a,b)=>{angle=a;tilt=b;drawCloud()},(x,y)=>{
@@ -245,17 +212,6 @@ function models(){
   $('#models').innerHTML=table(['Model','MSE','MAE'],rows.sort((a,b)=>a[1]-b[1]).map(r=>'<tr><th scope="row">'+r[0]+'</th>'+r.slice(1).map((v,i)=>'<td class="'+(+v===Math.min(...row.full[i])?'best':'')+'">'+v+'</td>').join('')+'</tr>'))
 }
 dataset.value=7;dataset.onchange=models;models();
-$('#copyCite').onclick=async()=>{
-  const text=$('#bib').textContent,display=$('#copyCite span');
-  try{await navigator.clipboard.writeText(text);display.textContent='Copied'}
-  catch{
-    const range=document.createRange();range.selectNodeContents($('#bib'));
-    const sel=getSelection();sel.removeAllRanges();sel.addRange(range);
-    display.textContent=document.execCommand('copy')?'Copied':'Select and copy'
-  }
-  setTimeout(()=>display.textContent='Copy BibTeX',2400)
-};
-
 // Preprint Table 3, aligned to the column order of Table 1.
 const profiles=[
  ['LatentFlow',14.177,1.356,98.015],['TimePro',61.091,7.237,66.100],
@@ -279,7 +235,7 @@ function plotCosts(){
     pen.beginPath();pen.moveTo(...p);pen.lineTo(...q);pen.strokeStyle=c;pen.lineWidth=weight;pen.stroke()
   }
   function text(t,[x,y],color='#dec9b4',align='center',px=13){
-    pen.font=px+'px Segoe UI, Arial';pen.textAlign=align;pen.fillStyle=color;
+    pen.font=px+'px Inter, Arial';pen.textAlign=align;pen.fillStyle=color;
     const l=pen.measureText(t).width;
     pen.fillText(t,clamp(x,align==='left'?2:align==='right'?l:l/2,w-(align==='right'?2:align==='left'?l:l/2)),clamp(y,14,h-3))
   }

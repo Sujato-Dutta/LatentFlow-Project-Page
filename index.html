@@ -5,9 +5,10 @@
 <title>LatentFlow | Multiscale Variate-Patch Forecasting with Staged Adaptation</title>
 <meta name="description" content="Sujato Dutta and Chandrajit Bajaj explore multivariate forecasting through learned temporal coordinates, multiscale patches and a frozen reference.">
 <meta name="theme-color" content="#100e0c">
-<link rel="icon" href="mark.svg"><link rel="preload" as="font" href="serif.ttf" crossorigin>
+<link rel="icon" href="mark.svg"><link rel="preload" as="font" href="fonts/newsreader.woff2" type="font/woff2" crossorigin>
+<link rel="preload" as="font" href="fonts/inter.woff2" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
-<script defer src="data.js"></script><script defer src="flow.js"></script><script defer src="app.js"></script>
+<script defer src="data.js"></script><script defer src="flow.js"></script><script defer src="app.js"></script><script defer src="explore.js"></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -17,14 +18,13 @@
 <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l13-8z"/></symbol>
 <symbol id="reset" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></symbol>
 <symbol id="orbit" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="11" ry="4.5" transform="rotate(-25 12 12)"/><circle cx="12" cy="12" r="8"/><circle cx="4" cy="18" r="1.4" fill="currentColor"/></symbol>
-<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/></symbol>
 </defs></svg>
 <header><div class="wrap hd">
 <a class="brand" href="#overview"><img src="mark.svg" width="43" height="32" alt="">LatentFlow</a>
-<nav id="toc" aria-label="Sections"><a href="#overview" aria-current="location">Overview</a><a href="#method">Method</a><a href="#latent">Latent space</a><a href="#results">Results</a></nav>
-<a class="cite" href="#citation"><span aria-hidden="true">❞</span> Cite</a>
+<nav id="toc" aria-label="Sections"><a href="#overview" aria-current="location">Overview</a><a href="#method">Method</a><a href="#coordinates">Coordinates</a><a href="#latent">Geometry</a><a href="#compare">Baselines</a><a href="#results">Results</a><a href="#controls">Ablations</a></nav>
+<button class="motion" id="motion" aria-pressed="false">Pause motion</button>
 <button id="menu" aria-expanded="false" aria-controls="toc" aria-label="Section menu"><svg class="ico" viewBox="0 0 24 24"><path d="M2 7h20M2 16h20"/></svg></button>
-</div></header>
+</div><div class="progress" aria-hidden="true"></div></header>
 <main>
 <section id="overview" aria-labelledby="title">
 <div class="wrap intro">
@@ -41,18 +41,51 @@
 </section>
 <section class="chapter" id="method">
 <div class="page">
+<div class="opening">
+<div><div class="eyebrow">Overview</div><h2>One history,<br>several <i>timescales.</i></h2></div>
+<div><p>How should we forecast the temperature of a transformer when its electrical load can change within an hour, while the oil may stay warm for much longer? The answer depends on which part of the history we examine and which other measurements we bring into view.</p>
+<p>We study both choices in LatentFlow. We first learn a forecast at several time resolutions, using nearby variables to put each change in context. We then keep this forecast fixed and ask whether a second model can improve it by learning different temporal views of the same observations.</p>
+<p>Across seven benchmarks, we find that the second stage improves accuracy. A simpler version that works directly on the history captures <strong>95.1% of the reduction in mean squared error</strong>. To understand where the remaining gain comes from, we follow one window through the model and then compare the two versions on identical tasks.</p></div>
+</div>
 <div class="eyebrow">The forecasting problem</div>
 <div class="lead"><h2>How much time should<br> a patch <i>cover?</i></h2><p>We begin with four days of hourly measurements from an electrical transformer. During the first day, oil temperature peaks at hour 16. High useful load peaks eight hours later. Whether we see these peaks together depends on how we divide the history.</p></div>
 <figure class="panel">
 <div class="bar"><h3>One history at three resolutions</h3><div class="choices" id="resolution" aria-label="Hours per patch"><button aria-pressed="true">16 h</button><button>32 h</button><button>48 h</button></div></div>
 <div class="legend"><span>Oil temperature</span><span>High useful load</span></div>
 <div id="signal"></div>
+<div class="timeline"><button class="round" id="scan" aria-label="Play history"></button><input aria-label="Observation hour" id="hour" type="range" min="1" max="96" value="16"><output id="hourRead"></output></div>
 <figcaption id="patchText" aria-live="polite"></figcaption>
 </figure>
 <p class="note">We trace both curves from Figure 1 of our preprint. Each value gives the number of training standard deviations above or below that channel’s mean. The shaded bands mark patch boundaries.</p>
-<div class="prose"><p>Short patches tell us more precisely when the load changes. Long patches give the model a wider view of the conditions around each change. We use all three resolutions in our Adaptive Variate-Patch model (AVP). At each resolution, we arrange the observations in a grid with one row per variable and one column per patch.</p>
-<p>Each local block reads three adjacent patch positions and mixes information across nearby rows. We let the block reach across 1, 3, 7 or 17 variables, subject to the number of available channels. We then combine these forecasts with a direct linear projection and a bank of linear extrapolators.</p></div>
+<div class="prose">
+<p>Move the time cursor from hour 16 to hour 24. At a patch length of 16, the cursor crosses a boundary. At length 32, the two peaks lie inside the same patch. This distinction matters because the first operation takes all the values inside a patch and turns them into a single vector, which we call a token. The boundary determines which measurements the model sees together before it starts relating tokens to one another.</p>
+<p>We can keep both descriptions of the event. Our Adaptive Variate-Patch model (AVP) reads this record at lengths 16, 32 and 48. Each channel contributes six, three and two tokens, respectively. Every token has 128 features. We learn a separate mapping at each resolution, so a two-day patch can represent a different pattern from a sixteen-hour patch.</p>
+</div>
 <div class="subchapter">
+<div class="eyebrow">Local interactions</div>
+<h2>How far can a measurement <i>travel?</i></h2>
+<p class="deck">At one resolution, we place variables along one axis of a grid and successive time patches along the other. We can now follow the information that reaches a single token. A block reads the token and its neighbors. A second block also receives what those neighbors learned in the first pass.</p>
+<figure class="panel">
+<div class="bar"><h3>Inside two local blocks</h3><div class="choices" id="widths" aria-label="Variable kernel width"><button>1</button><button>3</button><button>7</button><button>17</button></div></div>
+<div class="readout"><span>Choose a kernel width above</span><span id="spanCount"></span></div>
+<div id="field"></div>
+<div class="timeline"><button id="spread" class="round" aria-label="Play neighborhood expansion"></button><input id="depth" type="range" min="0" max="200" value="200" aria-label="Progress through the two blocks"><output id="blockRead"></output></div>
+<figcaption id="spanText"></figcaption>
+</figure>
+<p class="note">We draw an interior token on a wide panel. The amber cell at the center marks the output we trace. Turquoise marks the first neighborhood and violet marks the extra inputs within reach of the second block.</p>
+<div class="prose">
+<h3>Two ways to share information</h3>
+<p>Each of our four convolution kernels reads three neighboring patch positions. Along the variable axis, the kernels span 1, 3, 7 or 17 rows. For example, a width of 7 adds three neighbors on either side. A second pass can reach three more on each side, giving a total of 13 variables. The same reasoning extends three patch positions to five.</p>
+<p>In the fitted model, we evaluate all four kernels on individual features. A small network reads a summary of the whole grid and weights their outputs. We pass the result through a network that mixes features and add it back to the original grid. This residual connection preserves the original token while its neighbors contribute a correction.</p>
+<p>The drawing isolates the local paths by holding the mixing weights fixed. The summary that sets these weights already depends on the whole grid. Later, the horizon projector reads all historical patches together. This distinction explains how we can use local convolutions and still respond to the whole history.</p>
+<p>For a fixed set of widths and patch lengths, doubling the number of variables doubles the number of grid positions we process. This is useful on Traffic, where we forecast 862 detectors together. It also gives the supplied order of the detectors a role in the forecast, since that order defines the neighbors.</p>
+<h3>When a line is a good forecast</h3>
+<p>Imagine a sensor whose reading has barely moved in four days. Repeating its last value is a reasonable starting point. If the readings drift steadily, we may do better by extending a fitted line. We include both predictions in a bank of four simple forecasts.</p>
+<p>The third forecast learns changes relative to the last observation. The fourth separates a moving average from the fluctuations around it and projects both parts forward. We use a mixture of 7-step and 25-step averages to estimate the smooth component. Each of these forecasts works on individual channels.</p>
+<p>We first combine the multiscale predictions with a direct linear projection of the history. We then balance this forecast against the linear bank. The error of the fitted line tells the gate how closely the recent readings follow a trend. After restoring each channel’s original window scale, we have our reference forecast, <i>R</i>(<i>X</i>).</p>
+</div></div>
+</div></section>
+<section id="coordinates" class="chapter"><div class="page">
 <div class="eyebrow">The LatentFlow method</div>
 <h2>Forecast each view, <i>then combine.</i></h2>
 <p class="deck">Once we have a strong local forecast, how much can we gain by changing the way we represent time? We freeze the fitted AVP model and use it as a common reference. We then train a second branch to view the same history through several learned temporal filters.</p>
@@ -60,12 +93,64 @@
 <div class="bar"><h3>From 96 observations to a forecast</h3><button id="toggleMethod" class="round" aria-label="Pause walkthrough"></button></div>
 <div class="stages" aria-label="Method stage"><button>Encode</button><button>Patch</button><button>Decode</button><button>Blend</button></div>
 <div id="diagram"></div>
+<div class="timeline"><input id="scrub" aria-label="Walkthrough position" type="range" min="0" max="399" value="0"><output id="timeRead"></output></div>
 <figcaption id="stageText"></figcaption>
 </figure>
-<p class="note">We illustrate the four temporal views used for ETTh1. We add two more for Weather. The curves in this animation show how information moves through the model.</p>
-<div class="prose"><h3>Why does the order matter?</h3><p>Consider two coordinates with values 0 and 2. Give them equal weight and apply the same forecast rule, <i>F</i>(<i>z</i>) = <i>z</i>². If we average the inputs first, we forecast 1. If we forecast each input first, we average 0 and 4 to obtain 2. A nonlinear forecaster can preserve a distinction that disappears when we average the histories.</p>
-<p>We learn how much weight to give each decoded future from the energy in each coordinate and the forecast horizon. A separate gate controls how much the adapted forecast changes the reference for each window. Before testing, we choose the route with lower validation error for the entire task. When the reference wins, we can skip the second branch altogether.</p></div>
+<p class="note">The walkthrough follows Algorithm 1. The first trace comes from the transformer record above. The intermediate views and futures illustrate the operations. We show all three patch lengths during patching and one scale during decoding.</p>
+<div class="prose"><h3>What is a temporal coordinate?</h3>
+<p>Consider the hour just after a load peak. The current value tells us the load is high. The change since the previous hour tells us whether it is falling. The change in that difference tells us whether the fall is accelerating. We give the encoder all three measurements, separately for each channel.</p>
+<p>We first subtract each channel’s mean over the observed window and divide by its standard deviation. We then map the normalized value and its two backward differences to a vector at each time step. A causal convolution reads the current vector and up to four earlier ones. We add a bounded correction to the original vector to obtain the encoded history <i>Z</i>.</p>
+<p>We next apply temporal filters of widths 3, 5, 9 and 15. For Weather, we add widths 23 and 31. We initialize these filters as moving averages and learn their weights during training. Their responses can change with training, so we use the term <em>view</em> for each coordinate without assigning it a permanent frequency band.</p>
+<div class="formula"><span>Z<sub>q</sub> = Z / Q + b<sub>q</sub> (T<sub>q</sub>Z − T̄Z)</span><small>b<sub>q</sub> = 0.05 tanh(β<sub>q</sub>)</small></div>
+<p>Here <i>Q</i> counts the views and <i>T̄Z</i> is the average filter response. Each view starts with an equal share of the encoded history. We then add a correction that measures how its filter differs from the average. If the gains are equal, these corrections cancel when we sum the views. When the gains differ, we train a readout to recover the history and penalize reconstruction error.</p>
+<p>The encoder uses past values at each position. The later filters can look in both directions inside the observed window. All of these operations stop at the forecast origin.</p>
+<h3>How we share the forecaster</h3>
+<p>On ETTh1, each time step has 16 latent features. A 16-hour patch therefore contains 256 numbers per channel and view. A learned linear map reduces these to the 16 inputs expected by the original patch embedding. This lets us reuse the fitted forecaster even though the encoder has changed its input representation.</p>
+<p>At a given resolution, all views use the same two field blocks, projector and decoder. After each block, we allow a view to rescale each feature by up to 10% and shift it by up to 0.1. We start these adjustments at zero. The blocks can specialize their responses to different views while sharing most of their parameters.</p>
+<p>We predict every future patch in one pass. For example, with 16-hour patches and a 336-hour horizon, the projector maps six historical positions to 21 future positions. The decoder turns each of those positions into 16 hourly predictions. When the horizon ends inside a patch, we crop the extra predictions.</p>
 </div>
+<div class="subchapter"><div class="eyebrow">Late fusion</div>
+<h2>Can averaging hide a <i>difference?</i></h2>
+<p class="deck">Two views can disagree even when their average is easy to describe. Consider the values 0 and 2. We can apply a forecast rule to their average, or apply it to each view and average the two answers. The shape of the rule determines whether these operations agree.</p>
+<figure class="panel">
+<div class="bar"><h3>Two ways to combine forecasts</h3><div class="choices" id="rule" aria-label="Forecast rule"><button>F(z) = z²</button><button>F(z) = 2z</button></div></div>
+<div class="paired"><div id="parabola"></div><div class="inspector"><div id="fusionRead"></div><label for="weight">Weight on the second view <output id="wt"></output></label><input id="weight" type="range" min="0" max="100" value="50"></div></div>
+<figcaption id="fusionText"></figcaption>
+</figure>
+<div class="prose">
+<p>At equal weights the mean input is 1. Squaring it gives 1. If we square the inputs first, their predictions are 0 and 4, with a mean of 2. The vertical gap in the figure equals the weighted variance of the inputs for this quadratic rule. Switch to a straight line and the gap disappears at every weight.</p>
+<p>In LatentFlow, we let each view finish forecasting before we average. A gate reads the average squared magnitude of each coordinate together with the forecast horizon and produces weights that sum to one. We use those weights to combine the decoded predictions at each resolution. In parallel, a readout of the summed coordinates supplies the direct projection and the linear bank.</p>
+<p>The example explains how late fusion can change a prediction. To learn how much it helps on real data, we also train a version that averages the views early. We return to that comparison in the <a href="#controls">component study</a>.</p>
+</div></div>
+<div class="subchapter"><div class="eyebrow">Staged adaptation</div>
+<h2>Two decisions, on different <i>timescales.</i></h2>
+<p class="deck">The first decision concerns one window. How much should the adapted prediction move the reference forecast? The second concerns an entire dataset and horizon. Does applying this correction improve validation error enough to keep the adapted branch?</p>
+<figure class="panel"><div class="bar"><h3>How the reference changes</h3><div class="choices" id="route" aria-label="Serving route"><button>Blend</button><button>Reference only</button></div></div>
+<div class="legend routeLegend"><span>Reference</span><span>Extension</span><span>Served forecast</span></div>
+<div id="blendPlot"></div>
+<div class="timeline"><button class="round" id="gatePlay" aria-label="Animate gate"></button><input type="range" min="0" max="100" value="35" id="gate" aria-label="Extension weight"><output id="gateValue"></output></div><figcaption id="gateText"></figcaption></figure>
+<p class="note">We use illustrative curves here so we can vary the weight while keeping both forecasts fixed. The model learns the weight from the observed window.</p>
+<div class="prose"><div class="formula"><span>M(X) = R(X) + g(X) [A(X) − R(X)]</span></div>
+<p>Write the adapted prediction as <i>A</i>(<i>X</i>). With a weight of 0.35, we move 35% of the way from the reference to the adapted prediction at every future step. A small weight limits the size of the correction. Computing the blend still requires both forecasts.</p>
+<p>Once we finish training a task, we compare the blend with the frozen reference on the validation windows. We retain the blend only when it gives lower mean squared error. A reference-only choice skips the extension entirely for every test window in that task. Across the five seeds, we kept the reference alone in 37 of 140 LatentFlow fits.</p>
+<h3>What changes during training?</h3>
+<p>We keep a frozen copy of AVP. In the second copy we retain the original patch embeddings, direct projection and linear bank. We update the two field blocks at each scale, the horizon projectors, decoders and output gates. We train the new coordinate pathway alongside them.</p>
+<p>The main loss measures squared error on the blend. We also use a Student’s t density loss during training and a reconstruction penalty on the normalized history. We remove the density head at inference. The reported forecasts are point estimates.</p>
+<p>For a controlled comparison, we train <strong>Direct</strong> from the same reference. It adapts the same field modules on the original inputs and uses the same blend and validation rule. Comparing these paths lets us separate the value of a second training stage from the value of learning temporal coordinates.</p>
+<details><summary>Follow the serving algorithm</summary><pre><code>reference = AVP(history)
+if route == "reference":
+    return reference
+
+views = encode_and_filter(history)
+weights = gate(energy(views), horizon)
+for scale in patch_lengths:
+    futures = forecast_each(views, scale)
+    forecast[scale] = weighted_sum(futures, weights)
+
+signal = readout(sum(views))
+adapted = combine_and_restore(forecast, signal)
+return reference + g(history) * (adapted - reference)</code></pre><p class="note">Pseudocode for Algorithm 1. We determine the route once from validation data. The gate inside the final line varies across input windows.</p></details>
+</div></div>
 </div></section>
 <section id="latent" class="chapter">
 <div class="page">
@@ -76,22 +161,64 @@
 <div class="cloudGrid">
 <canvas id="cloud" tabindex="0" aria-label="Illustrative 3D coordinate clusters. Drag or use arrow keys to rotate. Select a point to inspect its neighbors."></canvas>
 <div class="inspector">
-<span class="label">Worked example</span>
+<div class="bar"><span class="label">Worked example</span><button class="round" id="sweep" aria-label="Animate distance cutoff"></button></div>
 <div class="big" id="nGroups"></div>
 <label for="radius">Distance cutoff <output id="threshold"></output></label>
 <input type="range" min="0" max="2.5" value=".52" step=".01" id="radius">
 <label for="point">Inspect a history</label><select id="point"></select>
-<p id="near"></p>
+<p id="near"></p><div id="distanceMath"></div>
 </div></div>
 <figcaption>We place illustrative histories in three dimensions and connect pairs within the distance cutoff. Each connected group shares a color. Increasing the cutoff can join two groups through a single intermediate history.</figcaption>
 </figure>
-<div class="prose"><p>For this illustration, we use Euclidean distance. We subtract the corresponding coordinates of two points, square those differences, and take the square root of their sum. Select a history to see how its nearest neighbor compares with the cutoff.</p><p>We chose the points by hand to explain the geometry. In LatentFlow, each temporal view retains time, channel and feature dimensions. We train the model to forecast directly. Clustering is an illustration here and plays no role in the reported benchmark scores.</p></div>
+<div class="prose"><p>For this illustration, we use Euclidean distance. We subtract the corresponding coordinates of two points, square those differences, and take the square root of their sum. Select a history to see how its nearest neighbor compares with the cutoff.</p><p>Try a cutoff of zero. Every history stands alone. As the radius grows, isolated pairs join larger groups. Two histories can eventually belong to the same group even when the direct distance between them exceeds the cutoff. A chain of short links is enough.</p><p>We chose the points by hand to explain the geometry. In LatentFlow, each temporal view retains time, channel and feature dimensions. We train the model to forecast directly. Clustering is an illustration here and plays no role in the reported benchmark scores.</p></div>
+</div></section>
+<section id="compare" class="chapter"><div class="page">
+<div class="eyebrow">Methodological comparison</div>
+<h2>Which sensors can inform <i>a forecast?</i></h2>
+<p class="deck">Suppose we want to forecast sensor E. Can an abrupt change in sensor A influence the answer? We compare the paths that information can take in each architecture. We use the same nine sensors in both drawings and highlight the routes into E.</p>
+<figure class="panel">
+<div class="bar"><h3>Trace the information paths</h3><div class="controls"><button class="round" id="trace" aria-label="Play information paths"></button><button class="btn small" id="permutation" aria-pressed="false">Shuffle sensors</button></div></div>
+<div class="baselineTabs" id="families" aria-label="Compare LatentFlow with a model"></div>
+<div class="twins">
+<div><h4 id="otherTitle"></h4><div id="otherDrawing"></div><p id="otherLogic"></p></div>
+<div><h4>LatentFlow</h4><div id="lfDrawing"></div><p>We mix local fields at several patch lengths, forecast the learned temporal views separately, then combine their predictions with the frozen reference.</p></div>
+</div>
+<figcaption id="compareText"></figcaption>
+</figure>
+<p class="note">We illustrate the configurations we evaluate in Appendix H. The paths show possible interactions. Their brightness indicates the stage of the animation. The outlined rows show the first width-three neighborhood in the local models.</p>
+<div class="prose">
+<h3>Why the order of the sensors matters</h3>
+<p>Shuffle the rows and keep following E. A shared univariate forecaster still reads E alone. Global attention can still compare it with every sensor. A local kernel now sees different immediate neighbors, and a sequential scan visits the sensors in a different order.</p>
+<p>We call a model <em>permutation equivariant</em> when reordering its inputs simply reorders the forecasts in the same way. For iTransformer we must reorder any channel features and masks consistently. For xCPD-DLinear the graph must follow the sensors too, and we have to keep the spectral basis consistent. These are architectural statements. Measuring the effect of retraining with a different sensor order remains an open question.</p>
+</div>
+<figure class="panel"><div class="bar"><h3>Architecture by property</h3><select id="feature" aria-label="Highlight a property"></select></div>
+<p id="featureText" class="note"></p>
+<div class="tableBox" id="matrix" tabindex="0" aria-label="Architectural comparison, horizontally scrollable"></div>
+<figcaption>We mark a property as present when the evaluated configuration includes it. Wide reach means an interaction can extend beyond five neighboring channels. The last column asks whether forecasts follow a permutation of the inputs.</figcaption>
+</figure>
+<div class="prose">
+<h3>What each comparison tells us</h3>
+<p>DLinear and our channel-independent configuration of TimeMixer share forecasting rules across channels. Their forecasts keep the input values separate. TimeMixer also uses several temporal resolutions. These models help us distinguish a broader view of time from a broader view of the sensor panel.</p>
+<p>iTransformer, portable TimePro and xCPD-DLinear each provide a route between distant variables. Global attention computes a score for every pair, which gives a quadratic number of interactions as the panel grows. A bidirectional scan can carry information along the channel order. A graph correction can pass information through relationships defined by the graph.</p>
+<p>VPNet is our closest local comparison. Both systems place variables and time patches on a grid. In the configuration we evaluate, VPNet uses six 16-step patches and a fixed 3 × 3 kernel. Our reference changes both the temporal resolutions and the width of the neighborhoods. We need the <a href="#controls">controlled comparisons</a> to separate their contributions.</p>
+</div>
 </div></section>
 <section class="chapter" id="results">
 <div class="page">
 <div class="eyebrow">Forecasting results</div>
 <h2>Where does accuracy <i>improve?</i></h2>
 <p class="deck">We give every model the same 96 observations and ask it to forecast the next 96, 192, 336 or 720 steps. Across seven datasets, this gives us 28 tasks. We fix the sample of up to 2,048 training windows per task so that changes in the training data cannot explain differences between models.</p>
+<figure class="panel">
+<div class="bar"><h3>What does one forecast cover?</h3><select id="record" aria-label="Benchmark dataset"></select></div>
+<div class="choices durations" id="horizon" aria-label="Forecast length in steps"><button>96</button><button>192</button><button>336</button><button>720</button></div>
+<div id="windowPlot"></div><figcaption id="sampleText"></figcaption></figure>
+<div class="prose">
+<h3>What we hold fixed</h3>
+<p>The transformer records come from two sites. At each site we study both hourly and quarter-hourly readings. Weather gives us 21 measurements every ten minutes. Electricity records hourly demand for 321 clients. Traffic measures hourly road occupancy at 862 detectors. In each case we predict all channels at once.</p>
+<p>We split the records in time order. For the transformer datasets we use 12 months for training, four for validation and four for testing, with 30 days per month. We divide the other records in proportions of 70%, 10% and 20%. We calculate the standardization constants from training data alone.</p>
+<p>We draw up to 1,024 validation windows per task and evaluate every eligible test origin. A forecast may use earlier observations from the preceding split, but every value we score falls within the designated test period. We move forward one step at a time, so adjacent forecasts can share most of their targets.</p>
+<p>We compare seven models at seed 42. We then repeat LatentFlow, Direct and our portable implementation of TimePro at seeds 42 through 46, using the same sampled windows. This lets us examine variation across model fits while holding the input data fixed.</p>
+</div>
 <figure class="panel" id="comparison">
 <div class="bar"><h3>LatentFlow and portable TimePro</h3><div class="choices" id="metric" aria-label="Error metric"><button aria-pressed="true">MSE</button><button>MAE</button></div></div>
 <p id="metricInfo"></p>
@@ -100,10 +227,18 @@
 </figure>
 <p class="note">Table 5 of our preprint. We average the four horizons for each dataset, then report the mean and sample standard deviation across five seeds. Each dataset carries equal weight in the overall mean. The bars show the relative change in the displayed mean errors.</p>
 <div class="prose"><h3>How consistently do we see the gain?</h3>
-<p>We compare the two forecasts for the same dataset, horizon and seed. LatentFlow gives lower mean squared error in 114 of the 140 comparisons. Averaging the percentage reduction within each pair gives 1.82%. Comparing the two overall means gives 1.53%. The first calculation gives each relative improvement equal weight. The second gives larger errors more influence.</p>
+<p>We compare the two forecasts for the same dataset, horizon and seed. LatentFlow gives lower mean squared error in 114 of the 140 comparisons. Averaging the percentage reduction within each pair gives 1.82%. Comparing the two overall means gives 1.53%. The first calculation gives each relative improvement equal weight. The second gives more influence to tasks where TimePro has larger errors.</p>
 <p>Weather shows the clearest reduction in mean squared error. The difference between the two models narrows on the hourly transformer records. Switching to absolute error also reveals an exception on ETTm1, where portable TimePro leads. The choice of error measure matters when large misses carry a higher cost.</p></div>
-<details><summary>All seven models and the ten-epoch comparison</summary>
-<p>At seed 42 our full schedule gives the lowest average error among the seven models we evaluate. A selected path spans 22 epochs. We try two learning rates for each forecasting stage, bringing the total to 42 trial-epochs. To examine how training time affects the comparison, we also cap LatentFlow at ten epochs and use one learning rate. Under that budget we split the 28 tasks evenly with portable TimePro on each metric, and TimePro has a small lead in average error.</p>
+<div class="prose">
+<h3>How much evidence comes from independent records?</h3>
+<p>The four transformer benchmarks come from just two physical sites. To account for this overlap, we keep both sampling rates from each site together. We do the same for all horizons and seeds from Weather, Electricity and Traffic. This gives us five source families.</p>
+<p>We resample these families 20,000 times. The resulting 95% interval for the mean paired MSE reduction against portable TimePro runs from 1.04% to 3.20%. As a second check, we leave out one family at a time. The absolute gap in average MSE stays between 0.00441 and 0.00639 in favor of LatentFlow. The advantage persists when we remove Weather, our largest individual gain.</p></div>
+<div class="subchapter"><div class="eyebrow">Training budget</div><h2>How much does the schedule <i>matter?</i></h2>
+<figure class="panel"><div class="bar"><h3>Counting the training epochs</h3><div class="choices" id="budget" aria-label="Training schedule"><button>Full</button><button>Ten epochs</button></div></div><div id="schedule"></div><figcaption id="budgetText"></figcaption></figure>
+<div class="prose"><p>At seed 42, the full schedule reaches 0.34514 MSE and 0.34954 MAE. Both are the lowest averages among the seven models. Against portable TimePro we win 24 of 28 MSE comparisons. Against VPNet, which uses a single patch length in our evaluation, we win all 28 with a mean paired reduction of 6.80%.</p>
+<p>Matching the training windows gives each model the same observations. The time spent fitting those observations differs. We therefore repeat LatentFlow with four epochs for the reference, two for the training-only density head and four for adaptation. We fix the learning rate at 0.0007.</p>
+<p>Under this cap, LatentFlow ranks second on both metrics. It wins at least 21 of the 28 MSE comparisons against each of five baselines. The comparison with TimePro is closer. Each model wins 14 tasks, while TimePro has the smaller average error. A win counts once regardless of its size, so an even split can still give different averages.</p></div></div>
+<details open><summary>All seven models and the ten-epoch comparison</summary>
 <div class="bar"><label for="dataset">Seed 42 · Four horizons</label><select id="dataset"></select></div>
 <div id="models"></div>
 <p class="note">We use the full schedule for the dataset rows. The ten-epoch comparison is available in the overall view. We take the baseline values from Tables 1 and 11.</p></details>
@@ -118,12 +253,17 @@
 <figcaption>We plot the 28-task averages at seed 42. Lower points have smaller mean squared error. Each grid interval along the latency and parameter axes represents a tenfold increase. Select a point to see its exact values.</figcaption>
 </figure>
 <p class="note">Tables 1 and 3. We measure batch-one FP32 inference on NVIDIA GH200 GPUs. TimePro uses our portable PyTorch implementation with a loop over channels.</p>
-<div class="prose"><p>LatentFlow uses 1.36 million serving parameters, compared with 7.24 million for portable TimePro. In our implementation, the average prediction takes about 14 milliseconds for LatentFlow and 61 for TimePro. LatentFlow also uses more peak memory. The other five baselines run faster, with DLinear taking less than a millisecond per window.</p></div>
+<div class="prose"><p>LatentFlow uses 1.36 million serving parameters, compared with 7.24 million for portable TimePro. In our implementation, the average prediction takes about 14 milliseconds for LatentFlow and 61 for TimePro. LatentFlow also uses more peak memory. The other five baselines run faster, with DLinear taking less than a millisecond per window.</p>
+<p>We time ten forward passes after two warmups and synchronize the GPU around each pass. We count only the parameters used by the selected route. The average therefore reflects both the cost of an individual route and how often validation chooses it.</p>
+<p>Shortening the fit changes the time spent training much more than the time spent forecasting. The ten-epoch version takes 14.15 milliseconds per window, close to the 14.18 milliseconds of the full fit. Both versions carry out essentially the same work when they serve a blend.</p></div>
 </div>
-<div class="subchapter">
-<div class="eyebrow">Controlled comparisons</div>
+</div></section><section id="controls" class="chapter"><div class="page"><div class="eyebrow">Controlled comparisons</div>
 <h2>What does the second stage <i>add?</i></h2>
 <p class="deck">To isolate the contribution of the learned views, we start both extensions from the same frozen reference. In Direct adaptation, we train the second set of field blocks on the original history. In LatentFlow, we pass the learned coordinates through those blocks.</p>
+<figure class="panel"><div class="bar"><h3>Where the reduction in error comes from</h3><div id="selection" class="choices" aria-label="Deployment policy"><button>Always blend</button><button>Validation choice</button></div></div>
+<div id="gains"></div><figcaption id="gainText"></figcaption></figure>
+<div class="prose"><p>We start both bars at the same reference error of 0.350452. If we always use the blend, LatentFlow leads Direct by 0.001082 MSE. Now switch on validation selection. Direct benefits more from falling back to the original forecast. The margin between the two methods narrows to 0.000220.</p>
+<p>Across the 140 comparisons, LatentFlow wins 54, Direct wins 49 and 37 are numerical ties. The mean paired advantage for LatentFlow is 0.060%, with a 95% interval from −0.067% to +0.160%. This range includes small advantages for either method. The practical difference is clearer when we measure serving cost.</p></div>
 <div class="tableBox"><table><caption>Mean forecast error and cost per prediction</caption>
 <thead><tr><th>Model</th><th>Five-seed MSE</th><th>Latency</th><th>Peak memory</th></tr></thead>
 <tbody><tr><th>AVP reference</th><td>0.350452</td><td>7.065 ms</td><td>49.312 MiB</td></tr>
@@ -131,20 +271,23 @@
 <tr class="accent"><th>LatentFlow</th><td>0.345968</td><td>14.177 ms</td><td>98.015 MiB</td></tr></tbody></table></div>
 <p class="note">Tables 2 and 4. We average validation-selected errors over 140 task-seed pairs. For serving cost, we measure one window at a time in FP32 on NVIDIA GH200 GPUs and average the 28 tasks at seed 42.</p>
 <div class="prose"><p>Direct recovers 95.1% of the reduction in mean squared error that we obtain with LatentFlow over AVP. This makes staged adaptation the main source of the gain. The extra accuracy from forecasting learned views is most apparent on Weather. Direct has a small advantage on Electricity and Traffic and uses about half the peak memory of LatentFlow.</p>
-<h3>How far should the local blocks reach?</h3>
-<p>We return to our original question about resolution. On eight diagnostic tasks, using just the middle patch length raises mean paired squared error by 2.34%. Restricting each block to one variable raises it by 4.52%. A fixed kernel spanning 17 variables comes within 0.14% of adaptive AVP. In these comparisons, giving the model enough spatial reach matters more than choosing the width anew for every window.</p></div>
-</div>
+<p>On Weather, LatentFlow wins 14 of 20 comparisons. On Traffic, Direct wins 14 of 20. The datasets differ in sampling rate, channel count and the types of measurements they contain. These results give us a reason to examine more multi-sensor records before attributing the difference to any one property.</p></div>
+<div class="subchapter"><div class="eyebrow">Component study</div><h2>Which design choices <i>carry the gain?</i></h2>
+<p class="deck">We change one part of the model at a time and fit it again. In the first study, we change the AVP reference on eight diagnostic tasks. In the second, we keep the full reference fixed and change only the extension across all 28 tasks.</p>
+<figure class="panel"><div class="bar"><h3>Change in paired MSE</h3><div class="choices" id="study" aria-label="Ablation study"><button>AVP</button><button>Extension</button></div></div>
+<p class="note">A point to the right of zero means the change increased error. Each line spans the 95% interval. Select a row to inspect the values.</p>
+<div id="forest"></div><figcaption id="ablationText" aria-live="polite"></figcaption></figure>
+<p class="note">Tables 6 and 7, seed 42. We resample four source families in the AVP study and five in the extension study. The intervals describe individual comparisons without a correction for multiple tests.</p>
+<div class="prose"><h3>Reach matters more than dynamic selection</h3>
+<p>Recall the two blocks on the patch grid. When we restrict AVP to one row at a time, mean paired MSE rises by 4.52%. A width of three cuts that penalty to 2.20%, and seven brings it to 1.59%. Each restricted model loses seven of the eight comparisons.</p>
+<p>A fixed width of 17 gives the same maximum local reach as the adaptive bank. The gap falls to 0.14%. A static mixture of the four widths also comes close, with a mean change of −0.09%. Together these controls point to the value of reaching enough neighbors. The evidence for an additional gain from changing the width with each input is weaker.</p>
+<h3>The same change has a different effect in each stage</h3>
+<p>Keeping only the middle patch length in AVP raises error by 2.34%. This change also removes two branches and their parameters. Making the same restriction only in the extension raises error by 0.75%. The frozen reference still supplies the other resolutions in that comparison.</p>
+<p>Freezing the adapted field blocks produces the largest estimated penalty in the extension study, 1.14%. Combining coordinates early changes the mean by just 0.02%. Using one coordinate changes it by 0.07%. All twelve extension intervals cross zero. The curved function we explored earlier shows why fusion order can matter, while these measurements tell us how little the average error moved here.</p></div></div>
 </div></section>
 <section class="chapter end"><div class="page"><div class="eyebrow">Conclusion</div>
 <h2>A strong reference makes the<br> gain from adaptation <i>measurable.</i></h2>
-<div class="prose"><p>We find that a local model can use both short fluctuations and slow changes when we give it several temporal resolutions and access to neighboring variables. By keeping that forecast intact, we can measure what a second stage contributes and retain the original prediction whenever it performs better on validation.</p><p>Across the seven benchmarks, LatentFlow gives our lowest average error under the full schedule. Direct offers a useful choice when serving cost matters. Together, these results give us a practical way to decide how much additional computation a forecast warrants.</p><p class="note"><strong>Scope.</strong> We study a fixed history length and a limited sample of training windows. Neighboring test windows overlap. Our timing measurements apply to the implementations and hardware we profile.</p></div>
-<div id="citation"><div class="bar"><h3>Cite this work</h3><button class="btn" id="copyCite"><svg class="ico"><use href="#copy"/></svg><span>Copy BibTeX</span></button></div><pre id="bib">@misc{dutta_latentflow,
-  title = {{LatentFlow}: Multiscale Variate-Patch Forecasting
-           with Staged Adaptation},
-  author = {Dutta, Sujato and Bajaj, Chandrajit},
-  note = {Preprint},
-  url = {https://github.com/CVC-Lab/LatentFlow-Research}
-}</pre></div>
+<div class="prose"><p>We find that a local model can use both short fluctuations and slow changes when we give it several temporal resolutions and access to neighboring variables. By keeping that forecast intact, we can measure what a second stage contributes and retain the original prediction whenever it performs better on validation.</p><p>Across the seven benchmarks, LatentFlow gives our lowest average error under the full schedule. Direct offers a useful choice when serving cost matters. Together, these results give us a practical way to decide how much additional computation a forecast warrants.</p><p class="note"><strong>Scope.</strong> We study a fixed history length and a limited sample of training windows. Nearby test windows overlap, and local kernels depend on channel order. Fresh window samples, alternative sensor orderings and optimized GPU kernels are natural next tests.</p></div>
 </div></section>
 </main><footer class="wrap"><a class="brand" href="#overview"><img src="mark.svg" width="38" height="30" alt="">LatentFlow</a><a href="#results">Results</a><a href="https://github.com/CVC-Lab/LatentFlow-Research">Code</a><a href="#overview">Back to top</a></footer>
 </body></html>
