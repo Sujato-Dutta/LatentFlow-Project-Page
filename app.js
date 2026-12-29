@@ -149,9 +149,9 @@ observeSize($('#signal'),signal);
 
 // Method schematic with a shared path, a fork into four views and late fusion.
 const steps=[
-  'We normalize the history and encode each value together with its first and second backward differences. Four learned filters give us distinct views of the same 96 hours.',
+  'We encode the level, slope and change in slope of each normalized series. Four learned filters give us four views of the same 96 hours.',
   'For each view, we form patches of 16, 32 and 48 hours. Within a scale, we share the two local blocks across views. Each view can adjust the scale and offset of the block outputs.',
-  'We project each view to the forecast horizon and decode it. At each patch length, we weight these futures by the energy in the views and the horizon, then add them together.',
+  'We decode a forecast for each view. A gate uses the strength of each view and the length of the forecast horizon to decide how much weight to give each prediction.',
   'We combine the multiscale forecasts with linear forecasts to obtain the extension. A learned gate blends it with the frozen reference for each window. We use validation error to choose between this blend and the reference alone.'
 ];
 // Hand-placed points for the distance illustration. No experimental inputs.
@@ -236,13 +236,13 @@ function table(head,rows){
   return '<table><thead><tr>'+head.map(n=>'<th scope="col">'+n+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>'
 }
 choices('#metric',m=>{
-  $('#metricInfo').textContent=m?'Mean absolute error gives each deviation weight in proportion to its size. Lower is better.':'Mean squared error gives larger misses more weight. Lower is better.';
+  $('#metricInfo').textContent=m?'With absolute error, a miss of two units counts twice as much as a miss of one. Lower is better.':'With squared error, a miss of two units counts four times as much as a miss of one. Lower is better.';
   $('#resultTable').innerHTML=table(['Dataset','LatentFlow','TimePro','Reduction'],scores.map(row=>{
     const f=row.five,k=m*2,d=(1-f[k]/f[k+4])*100;
     const cell=(n,best)=>'<td class="'+(best?'best':'')+'">'+f[n]+' <small>± '+f[n+1]+'</small></td>';
     return '<tr><th scope="row">'+row.name+'</th>'+cell(k,d>0)+cell(k+4,d<0)+'<td class="delta '+(d<0?'neg':'')+'"><span><b style="width:'+Math.abs(d)*20+'%"></b></span><em>'+(d<0?'−':'')+Math.abs(d).toFixed(2)+'%</em></td></tr>'
   }));
-  $('#resultText').textContent=m?'Mean absolute error falls from 0.35243 to 0.34968 across the seven datasets. We obtain lower absolute error in 98 of 140 paired comparisons. On ETTm1, the negative reduction indicates that TimePro has lower error.':'Across all seven datasets, mean squared error falls from 0.35136 to 0.34597. The reduction is largest on Weather, where we forecast 21 variables measured every ten minutes.'
+  $('#resultText').textContent=m?'Mean absolute error falls from 0.35243 to 0.34968. We improve on TimePro in 98 of 140 paired comparisons. ETTm1 is the only dataset where TimePro has lower mean absolute error, by 0.00227.':'Mean squared error falls from 0.35136 to 0.34597 across the seven datasets. Compare Weather with ETTh2 to see how much the size of the gain varies across records.'
 });
 const dataset=$('#dataset');
 dataset.innerHTML=scores.map((row,i)=>'<option value="'+i+'">'+row.name+'</option>').reverse().join('');

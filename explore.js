@@ -228,7 +228,7 @@ function blend(){
   s+=path(curve(x,r,bypass?base:served),cool,3.2)+dot(r,bypass?base(1):served(1),5,cool);
   diagramSVG('#blendPlot',W,H,'Illustrative correction to the reference forecast',s);
   $('#gateValue').textContent=bypass?'Bypassed':'g = '+g.toFixed(2);
-  $('#gateText').textContent=bypass?'Validation has chosen the reference for this task. We skip the extension, and the served prediction follows the reference exactly.':'We evaluate both paths. The served forecast takes '+Math.round(g*100)+'% of the difference between the extension and the reference.'
+  $('#gateText').textContent=bypass?'Validation has chosen the reference for this task. We skip the extension, and the served prediction follows the reference exactly.':'We compute both forecasts and move '+Math.round(g*100)+'% of the way from the reference toward the adapted prediction.'
 }
 let bypass=false;
 const gateMotion=sweepValue('#gate','#blendPlot',14000,t=>Math.round(50+50*Math.sin(t*tau-Math.asin(.3))),blend);
@@ -249,34 +249,48 @@ cloud.addEventListener('keydown',sweep.hold);
 
 // Appendix H, Table 12. Each bit represents one architectural property.
 const architectures=[
- ['DLinear','00001001','We split each channel into a moving average and a residual. Two linear maps forecast those parts. Only the history of E supplies values to its forecast.','On Traffic, DLinear reaches 0.63402 MSE at seed 42. Its graph-corrected counterpart reaches 0.55313. This pair isolates the effect of adding the graph plug-in to that host.'],
- ['iTransformer','01010001','We treat each history as one token. The query from E scores every channel, so even the most distant row has a direct route to E.','On the seven channels of ETTh1, iTransformer ranks second at 0.45452 MSE, close to LatentFlow at 0.45391. On Electricity, the means are 0.21524 and 0.18289. Both comparisons use seed 42.'],
- ['TimeMixer','10001001','We process several downsampled views of E. The evaluated channel-independent version mixes temporal resolutions within E and keeps the other histories separate.','On Traffic at seed 42, TimeMixer reaches 0.62202 MSE and LatentFlow reaches 0.45626. Several architectural differences separate these methods, including whether they exchange information across channels.'],
- ['TimePro','01010000','A state moves along the supplied channel order in both directions. Each scan carries information toward E from the channels it has already visited.','Portable TimePro is the strongest external baseline on average. We use a PyTorch loop over channels, so its measured latency reflects that implementation.'],
- ['xCPD-DLinear','0101100?','A graph module transforms the host forecasts in a spectral basis. The highlighted links illustrate how a correction can depend on distant channels.','On Traffic the correction improves DLinear from 0.63402 to 0.55313 MSE. On ETTh2 the error rises from 0.54950 to 0.55972. We report the seed-42 means over four horizons.'],
- ['VPNet','01100000','Two width-three blocks can relay information from at most two neighbors on each side of E. The evaluated model uses a single patch length of 16.','At seed 42, LatentFlow has lower MSE on all 28 tasks. We examine patch length and neighborhood width individually in the component study.'],
+ ['DLinear','00001001','We separate the history of E into a moving average and a residual. We project both forward and add the results. The other sensors play no part in this forecast.','How much could the other detectors help? On Traffic, adding a graph correction to DLinear lowers mean squared error from 0.63402 to 0.55313 at seed 42. Select xCPD-DLinear to follow that correction.'],
+ ['iTransformer','01010001','We represent each sensor’s history by one token. E compares its token with every other token, giving A a direct route to E wherever we place it.','The two models are close on ETTh1 at seed 42. Mean squared error is 0.45452 for iTransformer and 0.45391 for LatentFlow. On Electricity the gap widens to 0.21524 versus 0.18289.'],
+ ['TimeMixer','10001001','We combine fine and coarse versions of the history of E. In the configuration we evaluate, each sensor draws on its own readings at every resolution.','Both models use several time resolutions. Only LatentFlow can bring other detectors into the forecast for E here. On Traffic at seed 42, mean squared error is 0.62202 for TimeMixer and 0.45626 for LatentFlow.'],
+ ['TimePro','01010000','We scan the sensors in both directions. Each scan brings E a summary of the sensors it has visited. Shuffle the rows to change which readings enter each summary.','Portable TimePro is the strongest external baseline on average. We use a PyTorch loop over channels, so its measured latency reflects that implementation.'],
+ ['xCPD-DLinear','0101100?','We start with a separate DLinear forecast for each sensor. We then use the graph to correct those forecasts together. A can influence E through this correction.','The graph helps on Traffic, where mean squared error falls from 0.63402 to 0.55313. On ETTh2 the same change raises error from 0.54950 to 0.55972. We average the four horizons at seed 42.'],
+ ['VPNet','01100000','We divide each history into six patches of 16 steps. Each local block passes information from the adjacent rows toward E.','LatentFlow has lower mean squared error than VPNet on all 28 tasks at seed 42. We examine patch length and neighborhood width separately in the component study.'],
  ['AVP','11111000','We combine three patch lengths, four kernel widths, a direct projection and the linear bank. This first forecast becomes the frozen reference.','Across five seeds, the reference reaches 0.350452 MSE. Validation-selected LatentFlow lowers it to 0.345968. The difference includes both adapting the field blocks and using the temporal views.'],
- ['Direct','11111010','We adapt a second copy of the local forecaster on the input history itself. Validation selects the blend or the frozen reference, just as in LatentFlow.','Direct reaches 0.346188 MSE across five seeds. Its predictions are close to LatentFlow on average, while its batch-one profile uses 47.9% less peak memory.'],
+ ['Direct','11111010','We adapt a second copy of the local forecaster on the input history itself. Validation selects the blend or the frozen reference, just as in LatentFlow.','Across five seeds, mean squared error is 0.346188 for Direct and 0.345968 for LatentFlow. The larger difference lies in memory use. Direct needs 47.9% less peak memory to forecast one window.'],
  ['LatentFlow','11111110']
 ];
 const properties=[
- ['Multiscale','We mark models that process more than one temporal resolution.'],
+ ['Multiscale','Does the model examine the same history at several time resolutions?'],
  ['Channel mixing','Can the input of one variable affect a forecast for another?'],
  ['Local field','Does the method apply spatial kernels to a variable-by-patch grid?'],
  ['Wide reach','Can information travel beyond a five-channel neighborhood?'],
  ['Linear paths','Does the architecture explicitly extrapolate individual series with linear maps?'],
  ['Latent views','Does the model forecast learned temporal coordinates separately?'],
  ['Fallback','Can validation choose to skip the entire extension?'],
- ['Equivariance','Does reordering inputs simply reorder their forecasts? Graph routing requires consistent graph and basis handling.']
+ ['Equivariance','If we shuffle the sensors, do the forecasts follow the same shuffle?']
 ];
 const feature=$('#feature');
 feature.innerHTML=properties.map(([p],i)=>'<option value="'+i+'">'+p+'</option>').join('');
 feature.value='1';
 let selectedModel=5,shuffled=false,traceTime=.35;
+const propertyMarks={
+  '1':['Yes','M4 12l5 5L20 6'],
+  '0':['No','M5 5l14 14M19 5L5 19'],
+  '?':['Conditional','M4 12h16']
+};
+function propertyCell(value,highlight){
+  const [label,d]=propertyMarks[value];
+  return `<td class="${highlight?'marked':''}" title="${label}"><svg class="ico property-mark" role="img" aria-label="${label}" viewBox="0 0 24 24"><path d="${d}"/></svg></td>`
+}
 function matrix(){
   const j=Number(feature.value);
   $('#featureText').textContent=properties[j][1];
-  $('#matrix').innerHTML=table(['Method',...properties.map(([p],i)=>'<button data-col="'+i+'" aria-pressed="'+(j===i)+'">'+p+'</button>')],architectures.map(([n,bits],k)=>'<tr class="'+([selectedModel,8].includes(k)?'chosen':'')+'"><th>'+n+'</th>'+[...bits].map((v,i)=>'<td class="'+(i===j?'marked ':'')+(v==='1'?'yes':'')+'">'+({'0':'No','1':'Yes','?':'Conditional'})[v]+'</td>').join('')+'</tr>'));
+  const headings=properties.map(([p],i)=>`<button data-col="${i}" aria-pressed="${j===i}">${p}</button>`);
+  const rows=architectures.map(([name,bits],k)=>{
+    const cells=[...bits].map((value,i)=>propertyCell(value,i===j)).join('');
+    return `<tr class="${[selectedModel,8].includes(k)?'chosen':''}"><th scope="row">${name}</th>${cells}</tr>`
+  });
+  $('#matrix').innerHTML=table(['Method',...headings],rows);
   $$('#matrix button').forEach((b,i)=>b.onclick=()=>{feature.value=i;matrix();$$('#matrix button')[i].focus({preventScroll:true})})
 }
 feature.onchange=matrix;
@@ -372,7 +386,7 @@ choices('#budget',i=>{
   const rows=i?[[4,2,4]]:[[10,2,10],[10,0,10]];
   $('#schedule').classList.toggle('capped',!!i);
   $('#schedule').innerHTML='<div class="trainingKey"><span>Reference</span><span>Density head</span><span>Extension</span></div>'+rows.map((r,k)=>'<div class="epochRow">'+r.map((len,j)=>'<div>'+Array.from({length:len},(_,n)=>'<i style="--delay:'+((n+j*3)*25)+'ms;--tint:'+inks[j]+'"></i>').join('')+'</div>').join('')+'</div>').join('')+'<div class="readout"><span>One tile per epoch</span><span>'+total+' trial-epochs</span></div>';
-  $('#budgetText').textContent=i?'With one learning rate we spend four epochs on each forecasting stage and two on the density head. The selected path and the total training budget both span ten epochs.':'A selected path spans 22 epochs. We try two learning rates for the reference and again for the extension. We train the density head once, for 20 + 2 + 20 = 42 trial-epochs in all.'
+  $('#budgetText').textContent=i?'We use one learning rate. Four epochs for the reference, two for the density head and four for adaptation bring the entire fit to ten epochs.':'The selected model follows a 22-epoch schedule. We try two learning rates for each ten-epoch forecasting stage and fit the density head once for two epochs. Counting every trial brings the total to 42 epochs.'
 });
 choices('#selection',i=>{
   const delta=i?[.004264,.004484]:[.003240,.004322];

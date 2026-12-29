@@ -244,8 +244,9 @@ h4{margin:0;font:1.8rem var(--serif);letter-spacing:-.035em;color:var(--lilac)}
 #matrix button{padding:0;text-align:center;font-size:.81rem;white-space:normal;line-height:1.3}
 #matrix th,#matrix td{padding:.8rem .42rem;text-align:center;white-space:normal}
 #matrix th:first-child{text-align:left;white-space:nowrap}
-#matrix td{color:#b3a79c}
-#matrix .yes{color:var(--aqua)}
+#matrix .property-mark{display:block;margin:auto;stroke-width:2.8;color:#cfbfaf}
+#matrix .property-mark[aria-label="Yes"]{color:#70df9e}
+#matrix .property-mark[aria-label="No"]{color:#ff787e}
 #matrix .marked{background:#ab94ff12}
 #matrix [aria-pressed=true],#matrix .chosen th{color:var(--warm)}
 #matrix .chosen td{background-color:#ffca890a}
