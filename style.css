@@ -36,7 +36,8 @@ canvas:active{cursor:grabbing}
 .eyebrow:before{content:"";width:35px;height:1px;background:var(--warm)}
 h1,h2,h3,p,figure{margin:0;font-weight:400}
 h1{font:clamp(6.2rem,9.5vw,10.35rem)/1.06 var(--serif);letter-spacing:-.068em;margin:.18em 0 .14em -.04em}
-h1 span{color:#ffca89}
+#title,.brand .wordmark{font-style:normal;color:#f8f1e5}
+.flow-accent{font-style:normal;color:#ffb35d}
 .subtitle{font:clamp(1.74rem,2.37vw,2.74rem)/1.23 var(--serif);letter-spacing:-.024em;color:#ede3d4}
 .authors{display:flex;gap:1.5rem;font:clamp(1.3rem,1.55vw,1.73rem)/1.2 var(--serif);margin:2.45rem 0}
 .authors div+div{padding-left:1.5rem;border-left:1px solid #fff2d63d}
@@ -276,7 +277,6 @@ h4{margin:0;font:1.8rem var(--serif);letter-spacing:-.035em;color:var(--lilac)}
 .range i{width:1px;top:0;bottom:0;background:#fff8}
 .range b{height:3px;top:calc(50% - 1px);border-radius:3px;opacity:.7}
 .range em{border-radius:50%;width:11px;height:11px;transform:translate(-50%,-50%);top:50%;box-shadow:0 0 12px var(--tint)}
-@media(prefers-reduced-motion:no-preference){
 .in-view :is(.epochRow i,.track,.range b,.delta b){animation:reveal .6s var(--delay,0ms) ease both;transform-origin:left}
 @keyframes reveal{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes enterPlot{from{opacity:.25;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -284,7 +284,6 @@ h4{margin:0;font:1.8rem var(--serif);letter-spacing:-.035em;color:var(--lilac)}
 #matrix.in-view tbody tr:nth-child(n+4){animation-delay:.09s}
 #matrix.in-view tbody tr:nth-child(n+7){animation-delay:.18s}
 #windowPlot.in-view rect{animation:reveal .43s ease;transform-box:fill-box;transform-origin:left}
-}
 
 @media(max-width:1180px){
 nav{gap:1.12rem;left:51%;font-size:.86rem}

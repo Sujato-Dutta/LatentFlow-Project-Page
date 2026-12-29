@@ -85,7 +85,7 @@ function flowScene(canvas) {
     ctx.globalCompositeOperation='lighter';
     // Trace a slice across each curved surface and illuminate the history behind it.
     for(let q=0;q<4;q++){
-      let u=(t*.064+.26+q*.047)%1;
+      let u=(t*.105+.28+q*.065)%1;
       for(let strip=0;strip<10;strip++){
         let age=strip/10, at=u-.1*age;
         if(at<0)continue;
@@ -94,12 +94,20 @@ function flowScene(canvas) {
           const [x,y]=pos(q,at,n/21-1);
           ctx.lineTo(x,y);
         }
-        ctx.lineWidth=strip===0?1.65:7;
-        ctx.strokeStyle='rgba('+colors[q]+','+(strip===0?.76:.07*(1-age))+')';ctx.stroke();
+        ctx.lineWidth=strip===0?2.2:8;
+        ctx.strokeStyle='rgba('+colors[q]+','+(strip===0?.95:.13*(1-age))+')';ctx.stroke();
       }
-      for(let v of [-1,1]){
-        let [x,y]=pos(q,u,v);halo(ctx,x,y,18,colors[q],.78);
-        ctx.fillStyle='#fff5df';ctx.beginPath();ctx.arc(x,y,2.4,0,PI*2);ctx.fill()
+      // A moving crest follows each of the actual surface curves.
+      for(let v of [-1,.18,1]){
+        for(let j=0;j<22;j++){
+          const tail=u-j*.006;
+          if(tail<=0)break;
+          const [x0,y0]=pos(q,tail,v),[x1,y1]=pos(q,Math.max(0,tail-.006),v);
+          ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);
+          ctx.lineWidth=2.4;ctx.strokeStyle='rgba(255,240,212,'+(.92*(1-j/22)**2)+')';ctx.stroke()
+        }
+        let [x,y]=pos(q,u,v);halo(ctx,x,y,23,colors[q],.95);
+        ctx.fillStyle='#fff5df';ctx.beginPath();ctx.arc(x,y,3.3,0,PI*2);ctx.fill()
       }
     }
     for(let j=0;j<175;j++){
@@ -122,7 +130,9 @@ function flowScene(canvas) {
     }
   }
   function resize(){
-    width=canvas.width=layer.width=Math.min(2200,Math.round(canvas.clientWidth*Math.min(2,devicePixelRatio||1)));
+    const nextWidth=Math.max(1,Math.min(2200,Math.round(canvas.clientWidth*Math.min(2,devicePixelRatio||1))));
+    if(nextWidth===width)return;
+    width=canvas.width=layer.width=nextWidth;
     height=canvas.height=layer.height=Math.round(width*.72);scale=width/1000;paint();
   }
   return {resize,frame,rotate:(a,b,quick)=>{yaw=a;pitch=b;paint(quick)}};

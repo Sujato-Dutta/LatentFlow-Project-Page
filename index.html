@@ -7,8 +7,8 @@
 <meta name="theme-color" content="#100e0c">
 <link rel="icon" href="mark.svg"><link rel="preload" as="font" href="fonts/newsreader.woff2" type="font/woff2" crossorigin>
 <link rel="preload" as="font" href="fonts/inter.woff2" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
-<script defer src="data.js"></script><script defer src="flow.js"></script><script defer src="app.js"></script><script defer src="explore.js"></script>
+<link rel="stylesheet" href="style.css?v=24c1ed0c2ee9">
+<script defer src="data.js?v=3050e49b3f86"></script><script defer src="flow.js?v=6f20c69a0717"></script><script defer src="app.js?v=1152b4272681"></script><script defer src="explore.js?v=d043975a07a1"></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -18,7 +18,7 @@
 <symbol id="orbit" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="11" ry="4.5" transform="rotate(-25 12 12)"/><circle cx="12" cy="12" r="8"/><circle cx="4" cy="18" r="1.4" fill="currentColor"/></symbol>
 </defs></svg>
 <header><div class="wrap hd">
-<a class="brand" href="#overview"><img src="mark.svg" width="43" height="32" alt="">LatentFlow</a>
+<a class="brand" href="#overview"><img src="mark.svg" width="43" height="32" alt=""><span class="wordmark">Latent<span class="flow-accent">Flow</span></span></a>
 <nav id="toc" aria-label="Sections"><a href="#overview" aria-current="location">Overview</a><a href="#method">Method</a><a href="#coordinates">Coordinates</a><a href="#latent">Geometry</a><a href="#compare">Baselines</a><a href="#results">Results</a><a href="#controls">Ablations</a></nav>
 <button id="menu" aria-expanded="false" aria-controls="toc" aria-label="Section menu"><svg class="ico" viewBox="0 0 24 24"><path d="M2 7h20M2 16h20"/></svg></button>
 </div><div class="progress" aria-hidden="true"></div></header>
@@ -27,7 +27,7 @@
 <div class="wrap intro">
 <div class="identity">
 <div class="eyebrow">Time series forecasting</div>
-<h1 id="title">Latent<span>Flow</span></h1>
+<h1 id="title">Latent<span class="flow-accent">Flow</span></h1>
 <p class="subtitle">Multiscale Variate-Patch Forecasting<br>with Staged Adaptation</p>
 <div class="authors"><div>Sujato Dutta<small>Mahindra University</small></div><div>Chandrajit Bajaj<small>The University of Texas at Austin</small></div></div>
 <div class="actions"><a class="btn primary" href="#method"><svg class="ico"><use href="#paper"/></svg>Explore method</a><a class="btn" href="https://github.com/CVC-Lab/LatentFlow-Research" target="_blank" rel="noopener"><svg class="ico"><use href="#git"/></svg>View code</a></div>
@@ -286,5 +286,5 @@ return reference + g(history) * (adapted - reference)</code></pre><p class="note
 <h2>A strong reference makes the<br> gain from adaptation <i>measurable.</i></h2>
 <div class="prose"><p>We find that a local model can use both short fluctuations and slow changes when we give it several temporal resolutions and access to neighboring variables. By keeping that forecast intact, we can measure what a second stage contributes and retain the original prediction whenever it performs better on validation.</p><p>Across the seven benchmarks, LatentFlow gives our lowest average error under the full schedule. Direct offers a useful choice when serving cost matters. Together, these results give us a practical way to decide how much additional computation a forecast warrants.</p><p class="note"><strong>Scope.</strong> We study a fixed history length and a limited sample of training windows. Nearby test windows overlap, and local kernels depend on channel order. Fresh window samples, alternative sensor orderings and optimized GPU kernels are natural next tests.</p></div>
 </div></section>
-</main><footer class="wrap"><a class="brand" href="#overview"><img src="mark.svg" width="38" height="30" alt="">LatentFlow</a><a href="#results">Results</a><a href="https://github.com/CVC-Lab/LatentFlow-Research">Code</a><a href="#overview">Back to top</a></footer>
+</main><footer class="wrap"><a class="brand" href="#overview"><img src="mark.svg" width="38" height="30" alt=""><span class="wordmark">Latent<span class="flow-accent">Flow</span></span></a><a href="#results">Results</a><a href="https://github.com/CVC-Lab/LatentFlow-Research">Code</a><a href="#overview">Back to top</a></footer>
 </body></html>

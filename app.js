@@ -1,17 +1,48 @@
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const tau=Math.PI*2,clamp=(x,l,h)=>Math.max(l,Math.min(x,h));
-const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
-// Observe the drawing itself so a tall caption cannot start it off screen.
+// A shared motion preview link can explicitly opt in on a reduced-motion device.
+const motionPreview=new URLSearchParams(window.location?.search).get('motion')==='on';
+const motionPreference=!motionPreview&&typeof matchMedia==='function'
+  ?matchMedia('(prefers-reduced-motion: reduce)'):{matches:false};
+
+function observeSize(element,render){
+  if(typeof ResizeObserver==='function'){
+    new ResizeObserver(render).observe(element);
+  }else{
+    render();
+    window.addEventListener('resize',()=>render());
+  }
+}
+
+if(motionPreview)document.documentElement.classList.add('motion-preview');
+
+// Start the drawing as soon as it is visible, including on a restored page.
 function onScreen(element,change){
-  let visible=false;
-  function update(){change(visible&&!document.hidden&&!motionPreference.matches)}
-  new IntersectionObserver(([entry])=>{
-    visible=entry.isIntersecting;
+  let visible=false,wasActive;
+  function update(){
+    const active=visible&&!document.hidden&&!motionPreference.matches;
+    if(active!==wasActive){wasActive=active;change(active)}
+  }
+  function measure(){
+    const rect=element.getBoundingClientRect();
+    visible=rect.bottom>0&&rect.top<innerHeight;
     update()
-  }).observe(element);
-  document.addEventListener('visibilitychange',update);
-  motionPreference.addEventListener('change',update)
+  }
+  if(typeof IntersectionObserver==='function'){
+    new IntersectionObserver(entries=>{
+      visible=entries[entries.length-1].isIntersecting;
+      update()
+    }).observe(element);
+  }else{
+    window.addEventListener('scroll',measure,{passive:true});
+    window.addEventListener('resize',measure)
+  }
+  window.addEventListener('pageshow',measure);
+  document.addEventListener('visibilitychange',measure);
+  if(motionPreference.addEventListener)motionPreference.addEventListener('change',update);
+  else if(motionPreference.addListener)motionPreference.addListener(update);
+  measure()
 }
 function choices(selector,fn,initial=0){
   const buttons=$$(selector+' button');
@@ -61,7 +92,12 @@ function animate(now){
   raf=requestAnimationFrame(animate)
 }
 orbit(canvas,$('#resetFlow'),(a,b,quick)=>{flow.rotate(a,b,quick);flow.frame(elapsed)});
-new ResizeObserver(()=>{flow.resize();flow.frame(elapsed)}).observe(canvas);
+function renderHero(){
+  flow.resize();
+  flow.frame(elapsed)
+}
+renderHero();
+observeSize(canvas,renderHero);
 onScreen(canvas,visible=>{
   cancelAnimationFrame(raf);
   if(visible)raf=requestAnimationFrame(animate)
@@ -109,7 +145,7 @@ function signal(){
   if($('#patchText').textContent!==message)$('#patchText').textContent=message
 }
 choices('#resolution',i=>{lengthIndex=i;signal()});
-new ResizeObserver(signal).observe($('#signal'));
+observeSize($('#signal'),signal);
 
 // Method schematic with a shared path, a fork into four views and late fusion.
 const steps=[
@@ -194,7 +230,7 @@ orbit(cloud,$('#resetCloud'),(a,b)=>{angle=a;tilt=b;drawCloud()},(x,y)=>{
   const ds=coords.map(p=>Math.hypot(x-p[0],y-p[1])),min=Math.min(...ds);
   if(min<20){point.value=ds.indexOf(min);connect()}
 });
-new ResizeObserver(drawCloud).observe(cloud);
+observeSize(cloud,drawCloud);
 
 function table(head,rows){
   return '<table><thead><tr>'+head.map(n=>'<th scope="col">'+n+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>'
@@ -281,4 +317,4 @@ orbit(costs,$('#resetCosts'),(a,b)=>{costAngle=a;costTilt=b;plotCosts()},(x,y)=>
   const ds=locations.map(p=>Math.hypot(x-p[0],y-p[1])),m=Math.min(...ds);
   if(m<19){model.value=ds.indexOf(m);plotCosts()}
 });
-new ResizeObserver(plotCosts).observe(costs);plotCosts();
+observeSize(costs,plotCosts);plotCosts();

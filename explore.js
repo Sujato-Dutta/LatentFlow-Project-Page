@@ -52,7 +52,7 @@ const line=(x,y,u,v,c,sw=1,attr='')=>path('M'+x+' '+y+'L'+u+' '+v,c,sw,attr);
 const curve=(x1,x2,fn,n=64)=>Array.from({length:n+1},(_,j)=>(j?'L':'M')+(x1+(x2-x1)*j/n).toFixed(2)+' '+fn(j/n).toFixed(2)).join('');
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
 const diagramSVG=(id,w,h,description,s)=>{$(id).innerHTML=svg(w,h,description,s)};
-const watch=(id,fn)=>new ResizeObserver(fn).observe($(id));
+const watch=(id,fn)=>observeSize($(id),fn);
 const compact=id=>$(id).clientWidth<610;
 let lastHour=-1;
 const tracer=loop('#signal',27000,()=>{
