@@ -14,15 +14,12 @@
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
 <symbol id="paper" viewBox="0 0 24 24"><path d="M2 7 12 2l10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
 <symbol id="git" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.79-.25.79-.56v-2.18c-3.23.7-3.91-1.37-3.91-1.37-.52-1.35-1.29-1.7-1.29-1.7-1.06-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.77 2.72 1.26 3.38.97.11-.75.41-1.26.74-1.55-2.58-.3-5.3-1.29-5.3-5.74 0-1.27.46-2.31 1.2-3.13-.12-.3-.52-1.48.12-3.09 0 0 .98-.31 3.2 1.2a11.2 11.2 0 0 1 5.82 0c2.23-1.51 3.2-1.2 3.2-1.2.64 1.61.24 2.79.12 3.09.75.82 1.2 1.86 1.2 3.13 0 4.46-2.73 5.44-5.32 5.73.42.36.79 1.07.79 2.16v3.19c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"/></symbol>
-<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3.6" d="M8 5v14M16 5v14"/></symbol>
-<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l13-8z"/></symbol>
 <symbol id="reset" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></symbol>
 <symbol id="orbit" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="11" ry="4.5" transform="rotate(-25 12 12)"/><circle cx="12" cy="12" r="8"/><circle cx="4" cy="18" r="1.4" fill="currentColor"/></symbol>
 </defs></svg>
 <header><div class="wrap hd">
 <a class="brand" href="#overview"><img src="mark.svg" width="43" height="32" alt="">LatentFlow</a>
 <nav id="toc" aria-label="Sections"><a href="#overview" aria-current="location">Overview</a><a href="#method">Method</a><a href="#coordinates">Coordinates</a><a href="#latent">Geometry</a><a href="#compare">Baselines</a><a href="#results">Results</a><a href="#controls">Ablations</a></nav>
-<button class="motion" id="motion" aria-pressed="false">Pause motion</button>
 <button id="menu" aria-expanded="false" aria-controls="toc" aria-label="Section menu"><svg class="ico" viewBox="0 0 24 24"><path d="M2 7h20M2 16h20"/></svg></button>
 </div><div class="progress" aria-hidden="true"></div></header>
 <main>
@@ -30,13 +27,13 @@
 <div class="wrap intro">
 <div class="identity">
 <div class="eyebrow">Time series forecasting</div>
-<h1 id="title">Latent<i>Flow</i></h1>
+<h1 id="title">Latent<span>Flow</span></h1>
 <p class="subtitle">Multiscale Variate-Patch Forecasting<br>with Staged Adaptation</p>
 <div class="authors"><div>Sujato Dutta<small>Mahindra University</small></div><div>Chandrajit Bajaj<small>The University of Texas at Austin</small></div></div>
 <div class="actions"><a class="btn primary" href="#method"><svg class="ico"><use href="#paper"/></svg>Explore method</a><a class="btn" href="https://github.com/CVC-Lab/LatentFlow-Research" target="_blank" rel="noopener"><svg class="ico"><use href="#git"/></svg>View code</a></div>
 </div>
 <div class="art"><canvas id="flow" width="1000" height="720" tabindex="0" aria-label="Schematic of four learned temporal views. Drag or use arrow keys to rotate."></canvas></div>
-<div class="heroControls controls"><span><svg class="ico"><use href="#orbit"/></svg>Drag to rotate</span><button class="round" id="toggleFlow" aria-label="Pause animation"></button><button class="round" id="resetFlow" aria-label="Reset view" title="Reset view"><svg class="ico"><use href="#reset"/></svg></button></div>
+<div class="heroControls controls"><span><svg class="ico"><use href="#orbit"/></svg>Drag to rotate</span><button class="round" id="resetFlow" aria-label="Reset view" title="Reset view"><svg class="ico"><use href="#reset"/></svg></button></div>
 </div>
 </section>
 <section class="chapter" id="method">
@@ -52,8 +49,8 @@
 <figure class="panel">
 <div class="bar"><h3>One history at three resolutions</h3><div class="choices" id="resolution" aria-label="Hours per patch"><button aria-pressed="true">16 h</button><button>32 h</button><button>48 h</button></div></div>
 <div class="legend"><span>Oil temperature</span><span>High useful load</span></div>
-<div id="signal"></div>
-<div class="timeline"><button class="round" id="scan" aria-label="Play history"></button><input aria-label="Observation hour" id="hour" type="range" min="1" max="96" value="16"><output id="hourRead"></output></div>
+<div id="signal" title="Select an hour on the chart"></div>
+<div class="timeline"><span class="dragHint" aria-hidden="true">Drag to explore</span><input aria-label="Observation hour" id="hour" type="range" min="1" max="96" value="16"><output id="hourRead"></output></div>
 <figcaption id="patchText" aria-live="polite"></figcaption>
 </figure>
 <p class="note">We trace both curves from Figure 1 of our preprint. Each value gives the number of training standard deviations above or below that channel’s mean. The shaded bands mark patch boundaries.</p>
@@ -69,7 +66,7 @@
 <div class="bar"><h3>Inside two local blocks</h3><div class="choices" id="widths" aria-label="Variable kernel width"><button>1</button><button>3</button><button>7</button><button>17</button></div></div>
 <div class="readout"><span>Choose a kernel width above</span><span id="spanCount"></span></div>
 <div id="field"></div>
-<div class="timeline"><button id="spread" class="round" aria-label="Play neighborhood expansion"></button><input id="depth" type="range" min="0" max="200" value="200" aria-label="Progress through the two blocks"><output id="blockRead"></output></div>
+<div class="timeline"><span class="dragHint" aria-hidden="true">Drag to explore</span><input id="depth" type="range" min="0" max="200" value="200" aria-label="Progress through the two blocks"><output id="blockRead"></output></div>
 <figcaption id="spanText"></figcaption>
 </figure>
 <p class="note">We draw an interior token on a wide panel. The amber cell at the center marks the output we trace. Turquoise marks the first neighborhood and violet marks the extra inputs within reach of the second block.</p>
@@ -90,13 +87,13 @@
 <h2>Forecast each view, <i>then combine.</i></h2>
 <p class="deck">Once we have a strong local forecast, how much can we gain by changing the way we represent time? We freeze the fitted AVP model and use it as a common reference. We then train a second branch to view the same history through several learned temporal filters.</p>
 <figure id="pipeline" class="panel">
-<div class="bar"><h3>From 96 observations to a forecast</h3><button id="toggleMethod" class="round" aria-label="Pause walkthrough"></button></div>
+<div class="bar"><h3>From 96 observations to a forecast</h3></div>
 <div class="stages" aria-label="Method stage"><button>Encode</button><button>Patch</button><button>Decode</button><button>Blend</button></div>
 <div id="diagram"></div>
-<div class="timeline"><input id="scrub" aria-label="Walkthrough position" type="range" min="0" max="399" value="0"><output id="timeRead"></output></div>
+<div class="timeline"><span class="dragHint" aria-hidden="true">Drag to explore</span><input id="scrub" aria-label="Walkthrough position" type="range" min="0" max="399" value="0"><output id="timeRead"></output></div>
 <figcaption id="stageText"></figcaption>
 </figure>
-<p class="note">The walkthrough follows Algorithm 1. The first trace comes from the transformer record above. The intermediate views and futures illustrate the operations. We show all three patch lengths during patching and one scale during decoding.</p>
+<p class="note">The walkthrough follows Algorithm 1. Choose a stage or drag the slider to explore the sequence. The first trace comes from the transformer record above. The intermediate views and futures illustrate the operations. We show all three patch lengths during patching and one scale during decoding.</p>
 <div class="prose"><h3>What is a temporal coordinate?</h3>
 <p>Consider the hour just after a load peak. The current value tells us the load is high. The change since the previous hour tells us whether it is falling. The change in that difference tells us whether the fall is accelerating. We give the encoder all three measurements, separately for each channel.</p>
 <p>We first subtract each channel’s mean over the observed window and divide by its standard deviation. We then map the normalized value and its two backward differences to a vector at each time step. A causal convolution reads the current vector and up to four earlier ones. We add a bounded correction to the original vector to obtain the encoded history <i>Z</i>.</p>
@@ -128,7 +125,7 @@
 <figure class="panel"><div class="bar"><h3>How the reference changes</h3><div class="choices" id="route" aria-label="Serving route"><button>Blend</button><button>Reference only</button></div></div>
 <div class="legend routeLegend"><span>Reference</span><span>Extension</span><span>Served forecast</span></div>
 <div id="blendPlot"></div>
-<div class="timeline"><button class="round" id="gatePlay" aria-label="Animate gate"></button><input type="range" min="0" max="100" value="35" id="gate" aria-label="Extension weight"><output id="gateValue"></output></div><figcaption id="gateText"></figcaption></figure>
+<div class="timeline"><span class="dragHint" aria-hidden="true">Drag to explore</span><input type="range" min="0" max="100" value="35" id="gate" aria-label="Extension weight"><output id="gateValue"></output></div><figcaption id="gateText"></figcaption></figure>
 <p class="note">We use illustrative curves here so we can vary the weight while keeping both forecasts fixed. The model learns the weight from the observed window.</p>
 <div class="prose"><div class="formula"><span>M(X) = R(X) + g(X) [A(X) − R(X)]</span></div>
 <p>Write the adapted prediction as <i>A</i>(<i>X</i>). With a weight of 0.35, we move 35% of the way from the reference to the adapted prediction at every future step. A small weight limits the size of the correction. Computing the blend still requires both forecasts.</p>
@@ -157,11 +154,11 @@ return reference + g(history) * (adapted - reference)</code></pre><p class="note
 <div class="eyebrow">Latent space</div>
 <div class="lead"><h2>Which histories<br> look <i>alike?</i></h2><p>Two windows may have different average temperatures yet share a similar pattern of fluctuations. We normalize each channel within its window before encoding it. This gives us a natural place to ask how closely two histories resemble one another.</p></div>
 <figure class="panel space">
-<div class="bar"><h3>Distance in three coordinates</h3><div class="controls"><span><svg class="ico"><use href="#orbit"/></svg>Drag to rotate</span><button id="resetCloud" class="round" title="Reset view" aria-label="Reset cluster view"><svg class="ico"><use href="#reset"/></svg></button></div></div>
+<div class="bar"><h3>Distance in three coordinates</h3><div class="controls"><span><svg class="ico"><use href="#orbit"/></svg>Drag to rotate · Select a point</span><button id="resetCloud" class="round" title="Reset view" aria-label="Reset cluster view"><svg class="ico"><use href="#reset"/></svg></button></div></div>
 <div class="cloudGrid">
 <canvas id="cloud" tabindex="0" aria-label="Illustrative 3D coordinate clusters. Drag or use arrow keys to rotate. Select a point to inspect its neighbors."></canvas>
 <div class="inspector">
-<div class="bar"><span class="label">Worked example</span><button class="round" id="sweep" aria-label="Animate distance cutoff"></button></div>
+<span class="label">Worked example</span>
 <div class="big" id="nGroups"></div>
 <label for="radius">Distance cutoff <output id="threshold"></output></label>
 <input type="range" min="0" max="2.5" value=".52" step=".01" id="radius">
@@ -177,7 +174,7 @@ return reference + g(history) * (adapted - reference)</code></pre><p class="note
 <h2>Which sensors can inform <i>a forecast?</i></h2>
 <p class="deck">Suppose we want to forecast sensor E. Can an abrupt change in sensor A influence the answer? We compare the paths that information can take in each architecture. We use the same nine sensors in both drawings and highlight the routes into E.</p>
 <figure class="panel">
-<div class="bar"><h3>Trace the information paths</h3><div class="controls"><button class="round" id="trace" aria-label="Play information paths"></button><button class="btn small" id="permutation" aria-pressed="false">Shuffle sensors</button></div></div>
+<div class="bar"><h3>Trace the information paths</h3><button class="btn small" id="permutation" aria-pressed="false">Shuffle sensors</button></div>
 <div class="baselineTabs" id="families" aria-label="Compare LatentFlow with a model"></div>
 <div class="twins">
 <div><h4 id="otherTitle"></h4><div id="otherDrawing"></div><p id="otherLogic"></p></div>
@@ -247,7 +244,7 @@ return reference + g(history) * (adapted - reference)</code></pre><p class="note
 <h2>What does a forecast <i>cost?</i></h2>
 <p class="deck">A smaller model can still take longer to run. We measure the time required to forecast one window and count the parameters used to produce that forecast. We plot both alongside the test error so we can see what each model gains for its computational cost.</p>
 <figure class="panel space">
-<div class="bar"><h3>Accuracy, latency and model size</h3><div class="controls"><span><svg class="ico"><use href="#orbit"/></svg>Drag to rotate</span><button id="resetCosts" class="round" aria-label="Reset cost view" title="Reset view"><svg class="ico"><use href="#reset"/></svg></button></div></div>
+<div class="bar"><h3>Accuracy, latency and model size</h3><div class="controls"><span><svg class="ico"><use href="#orbit"/></svg>Drag to rotate · Select a point</span><button id="resetCosts" class="round" aria-label="Reset cost view" title="Reset view"><svg class="ico"><use href="#reset"/></svg></button></div></div>
 <div class="cloudGrid"><canvas id="costs" tabindex="0" aria-label="3D plot of latency, parameters and test MSE. Select a model or rotate with arrow keys."></canvas>
 <div class="inspector"><label for="model">Inspect a model</label><select id="model"></select><dl id="costValues"></dl></div></div>
 <figcaption>We plot the 28-task averages at seed 42. Lower points have smaller mean squared error. Each grid interval along the latency and parameter axes represents a tenfold increase. Select a point to see its exact values.</figcaption>

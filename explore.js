@@ -1,55 +1,52 @@
 'use strict';
-// One clock per visible illustration. Controls still work with reduced motion.
-const violet='#af9aff',coral='#ff8b80',inks=[warm,cool,violet,coral],animations=[];
-let allPaused=reduce;
-function loop(button,input,duration,render,auto=true) {
-  const b=$(button),r=input?$(input):null, max=r?+r.max:1,min=r?+r.min:0;
-  let active=false,enabled=auto,time=r?(+r.value-min)/(max-min):0,last=0,job=0;
+const violet='#af9aff',coral='#ff8b80',inks=[warm,cool,violet,coral];
+
+// A reader's selection stays put while they inspect it. Re-entering the
+// drawing starts its demonstration again, without a separate transport UI.
+function loop(target,duration,render,{input,start=0,interval=33}={}){
+  const slider=input?$(input):null;
+  let visible=false,manual=false,last=0,job=0,time=start;
   function draw(t){
     time=t;
-    if(r){const step=Number(r.step)||1;r.value=min+Math.round(t*(max-min)/step)*step}
+    if(slider){
+      const min=+slider.min,step=Number(slider.step)||1;
+      slider.value=min+Math.round(t*(+slider.max-min)/step)*step
+    }
     render(t)
   }
   function tick(now){
-    if(now-last>=(button==='#spread'?60:33)){
+    if(now-last>=interval){
       const dt=last?Math.min(now-last,100):0;last=now;
       draw((time+dt/duration)%1)
     }
     job=requestAnimationFrame(tick)
   }
-  function sync(){
-    cancelAnimationFrame(job);last=0;
-    playIcon(b,enabled&&!allPaused,b.dataset.description);
-    if(active&&enabled&&!allPaused&&!document.hidden)job=requestAnimationFrame(tick)
+  function hold(){manual=true;cancelAnimationFrame(job)}
+  function restart(t=start){
+    cancelAnimationFrame(job);
+    manual=false;last=0;
+    draw(t);
+    if(visible)job=requestAnimationFrame(tick)
   }
-  b.dataset.description=b.getAttribute('aria-label').replace(/^(Play |Pause |Animate )/,'');
-  function stop(){enabled=false;sync()}
-  b.onclick=()=>{
-    if(allPaused){animations.forEach(a=>a.stop());allPaused=false;setGlobal();enabled=true}
-    else enabled=!enabled;
-    sync()
-  };
-  if(r)r.addEventListener('input',()=>{stop();draw((+r.value-min)/(max-min))});
-  new IntersectionObserver(([e])=>{active=e.isIntersecting;sync()}).observe(b.closest('figure'));
-  document.addEventListener('visibilitychange',sync);
-  const api={draw,stop,sync,play(){enabled=true;sync()},refresh(){draw(time)}};
-  animations.push(api);sync();draw(time);return api
+  if(slider){
+    slider.addEventListener('pointerdown',hold);
+    slider.addEventListener('input',()=>{
+      hold();draw((+slider.value-slider.min)/(slider.max-slider.min))
+    })
+  }
+  onScreen($(target),active=>{
+    visible=active;
+    if(!visible){cancelAnimationFrame(job);return}
+    restart(manual?start:time)
+  });
+  draw(start);
+  return {draw,hold,restart,refresh(){draw(time)}}
 }
-function setGlobal(){
-  const b=$('#motion');
-  b.setAttribute('aria-pressed',String(allPaused));
-  b.innerHTML='<svg class="ico"><use href="#'+(allPaused?'play':'pause')+'"/></svg>'+(allPaused?'Play motion':'Pause motion');
-  document.body.classList.toggle('still',allPaused);
+
+// Bar animations should run when their plotted values become visible.
+for(const el of $$('#resultTable,#windowPlot,#schedule,#gains,#forest,#matrix,#costs')){
+  onScreen(el,visible=>el.classList.toggle('in-view',visible))
 }
-$('#motion').onclick=()=>{
-  allPaused=!allPaused;running=!allPaused;playback();setGlobal();
-  animations.forEach(a=>a.sync())
-};
-setGlobal();
-$('#toggleFlow').onclick=()=>{
-  if(allPaused){animations.forEach(a=>a.stop());allPaused=false;setGlobal()}
-  running=!running;playback()
-};
 const box=(x,y,w,h,c,r=4,stroke='none')=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+c+'" stroke="'+stroke+'"/>';
 const line=(x,y,u,v,c,sw=1,attr='')=>path('M'+x+' '+y+'L'+u+' '+v,c,sw,attr);
 const curve=(x1,x2,fn,n=64)=>Array.from({length:n+1},(_,j)=>(j?'L':'M')+(x1+(x2-x1)*j/n).toFixed(2)+' '+fn(j/n).toFixed(2)).join('');
@@ -58,13 +55,13 @@ const diagramSVG=(id,w,h,description,s)=>{$(id).innerHTML=svg(w,h,description,s)
 const watch=(id,fn)=>new ResizeObserver(fn).observe($(id));
 const compact=id=>$(id).clientWidth<610;
 let lastHour=-1;
-const tracer=loop('#scan','#hour',27000,()=>{
+const tracer=loop('#signal',27000,()=>{
   if(lastHour!==$('#hour').value){lastHour=$('#hour').value;signal()}
-});
+},{input:'#hour',start:15/95});
 $('#signal').onclick=e=>{
   const rect=$('#signal').getBoundingClientRect();
   $('#hour').value=clamp(Math.floor((e.clientX-rect.left-29)*96/(rect.width-34))+1,1,96);
-  tracer.stop();tracer.draw((+$('#hour').value-1)/95)
+  tracer.hold();tracer.draw((+$('#hour').value-1)/95)
 };
 let kernel=7;
 function lattice(){
@@ -97,10 +94,12 @@ function lattice(){
   $('#spanCount').textContent=(1+4*k)+' variables × 5 patches after two blocks';
   $('#spanText').textContent='At width '+kernel+', one block can read '+kernel+(kernel===1?' variable':' variables')+' across three patch positions. Two blocks can reach '+(1+4*k)+(k?' variables':' variable')+' across five positions. '+(k?'At the edges, the available measurements limit this span.':'All the information stays on one row when we hold the routing weights fixed.')
 }
-const spread=loop('#spread','#depth',8600,lattice,false);
-choices('#widths',i=>{kernel=[1,3,7,17][i];spread.stop();spread.draw(1)},2);
+const spread=loop('#field',8600,lattice,{input:'#depth',interval:60});
+choices('#widths',i=>{
+  kernel=[1,3,7,17][i];
+  spread.restart(motionPreference.matches?1:0)
+},2);
 watch('#field',lattice);
-spread.play();
 
 // Four distinct transformations, with the time cursor shared by every view.
 let stage=-1;
@@ -178,8 +177,8 @@ function walkthrough(t){
   }
   diagramSVG('#diagram',W,H,steps[n],s)
 }
-const walk=loop('#toggleMethod','#scrub',32000,walkthrough);
-$$('.stages button').forEach((b,i)=>b.onclick=()=>{walk.stop();walk.draw((i+.8)/4)});
+const walk=loop('#diagram',32000,walkthrough,{input:'#scrub',start:motionPreference.matches?.2:0});
+$$('.stages button').forEach((b,i)=>b.onclick=()=>{walk.restart((i+(motionPreference.matches?.8:0))/4)});
 watch('#diagram',walk.refresh);
 
 // The two-view example in Figure 3. Both quantities are evaluated exactly.
@@ -201,7 +200,19 @@ function fusion(){
   $('#fusionText').textContent=linear?'The line and its chord coincide. With the rule F(z) = 2z, the two orders agree at every weight.':'The turquoise curve gives the forecast of the average input. The violet chord joins the forecasts at 0 and 2. At a mean input of '+mean.toFixed(2)+', the two answers differ by '+(late-early).toFixed(3)+'.'
 }
 choices('#rule',i=>{linear=!!i;fusion()});
+function sweepValue(id,target,duration,valueAt,update){
+  const input=$(id);
+  const motion=loop(target,duration,t=>{
+    if(input.disabled)return;
+    const next=valueAt(t);
+    if(+input.value!==next){input.value=next;update()}
+  });
+  input.addEventListener('pointerdown',motion.hold);
+  input.addEventListener('input',motion.hold);
+  return motion
+}
 $('#weight').oninput=fusion;
+sweepValue('#weight','#parabola',16000,t=>Math.round(50+50*Math.sin(t*tau)),fusion);
 function blend(){
   const m=compact('#blendPlot'),W=m?350:930,H=245,l=10,r=W-12,x=W*.31,g=+$('#gate').value/100;
   const base=t=>135-35*Math.sin(9*t)-t*26,ext=t=>base(t)-54*Math.sin(7*t)*Math.sin(3*t)-34*t;
@@ -220,17 +231,21 @@ function blend(){
   $('#gateText').textContent=bypass?'Validation has chosen the reference for this task. We skip the extension, and the served prediction follows the reference exactly.':'We evaluate both paths. The served forecast takes '+Math.round(g*100)+'% of the difference between the extension and the reference.'
 }
 let bypass=false;
-const gatePlay=loop('#gatePlay',null,11000,t=>{if(!bypass){$('#gate').value=Math.round(50-50*Math.cos(t*tau));blend()}},false);
-$('#gate').value=35;$('#gate').oninput=()=>{gatePlay.stop();blend()};
+const gateMotion=sweepValue('#gate','#blendPlot',14000,t=>Math.round(50+50*Math.sin(t*tau-Math.asin(.3))),blend);
+$('#gate').oninput=blend;
 choices('#route',i=>{
-  bypass=!!i;gatePlay.stop();$('#gate').disabled=$('#gatePlay').disabled=bypass;
+  bypass=!!i;$('#gate').disabled=bypass;
+  if(bypass)gateMotion.hold();else gateMotion.restart();
   $('.routeLegend').classList.toggle('bypassed',bypass);blend()
 });
 watch('#blendPlot',blend);
-const savedRadius=radius.value;
-const sweep=loop('#sweep',null,22000,t=>{radius.value=(.03+.8*(1-Math.cos(t*tau))).toFixed(2);connect()},false);
-radius.value=savedRadius;connect();radius.addEventListener('input',sweep.stop);
 
+// The initial cutoff of 0.52 shows three groups. Sweep past the first
+// bridges, then contract the neighborhood so readers see groups separate.
+const sweep=sweepValue('#radius','#cloud',22000,t=>+(0.83+0.8*Math.sin(t*tau-Math.asin(.31/.8))).toFixed(2),connect);
+for(const el of [point,cloud])el.addEventListener('pointerdown',sweep.hold);
+point.addEventListener('change',sweep.hold);
+cloud.addEventListener('keydown',sweep.hold);
 
 // Appendix H, Table 12. Each bit represents one architectural property.
 const architectures=[
@@ -311,7 +326,7 @@ function illustrate(t){
   $('#otherDrawing').innerHTML=architecture(selectedModel,t);
   $('#lfDrawing').innerHTML=architecture(8,t)
 }
-const diagramLoop=loop('#trace',null,3900,illustrate);
+loop('.twins',3900,illustrate);
 function describeModel(){
   const [name,,logic,note]=architectures[selectedModel];
   $('#otherTitle').textContent=name;

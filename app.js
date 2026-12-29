@@ -1,10 +1,17 @@
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tau=Math.PI*2,clamp=(x,l,h)=>Math.max(l,Math.min(x,h));
-function playIcon(b,running,name){
-  b.innerHTML='<svg class="ico"><use href="#'+(running?'pause':'play')+'"/></svg>';
-  b.title=(running?'Pause ':'Play ')+name;b.setAttribute('aria-label',b.title);
+const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
+// Observe the drawing itself so a tall caption cannot start it off screen.
+function onScreen(element,change){
+  let visible=false;
+  function update(){change(visible&&!document.hidden&&!motionPreference.matches)}
+  new IntersectionObserver(([entry])=>{
+    visible=entry.isIntersecting;
+    update()
+  }).observe(element);
+  document.addEventListener('visibilitychange',update);
+  motionPreference.addEventListener('change',update)
 }
 function choices(selector,fn,initial=0){
   const buttons=$$(selector+' button');
@@ -48,21 +55,17 @@ function orbit(c,reset,draw,pick){
   reset.onclick=()=>{a=b=0;schedule()}
 }
 const canvas=$('#flow'),flow=flowScene(canvas);
-let running=!reduce,heroVisible=false,elapsed=0,previous=0,raf;
+let elapsed=0,previous=0,raf;
 function animate(now){
   if(now-previous>=32){elapsed+=Math.min(60,now-previous)/1000;previous=now;flow.frame(elapsed)}
   raf=requestAnimationFrame(animate)
 }
-function playback(){
-  cancelAnimationFrame(raf);
-  if(running&&heroVisible&&!document.hidden)raf=requestAnimationFrame(animate);
-  playIcon($('#toggleFlow'),running,'animation')
-}
-$('#toggleFlow').onclick=()=>{running=!running;playback()};
 orbit(canvas,$('#resetFlow'),(a,b,quick)=>{flow.rotate(a,b,quick);flow.frame(elapsed)});
 new ResizeObserver(()=>{flow.resize();flow.frame(elapsed)}).observe(canvas);
-new IntersectionObserver(([entry])=>{heroVisible=entry.isIntersecting;playback()}).observe(canvas);
-document.addEventListener('visibilitychange',playback);playback();
+onScreen(canvas,visible=>{
+  cancelAnimationFrame(raf);
+  if(visible)raf=requestAnimationFrame(animate)
+});
 
 // The measured curves are vector paths from the manuscript.
 let lengthIndex=0;
@@ -144,7 +147,10 @@ function connect(){
 }
 function drawCloud(){
   const w=cloud.clientWidth,h=cloud.clientHeight,scale=Math.min(w/4.4,h/4.0),ratio=Math.min(devicePixelRatio,2);
-  cloud.width=w*ratio;cloud.height=h*ratio;ctx.scale(ratio,ratio);
+  if(cloud.width!==Math.floor(w*ratio)||cloud.height!==Math.floor(h*ratio)){
+    cloud.width=w*ratio;cloud.height=h*ratio
+  }
+  ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
   const a=angle+.32,b=tilt+.28,{sin,cos}=Math;
   function project([x,y,z]){
     const xx=x*cos(a)-z*sin(a),zz=x*sin(a)+z*cos(a),yy=y*cos(b)-zz*sin(b),depth=zz*cos(b)+y*sin(b);
