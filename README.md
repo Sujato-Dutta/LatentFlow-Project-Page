@@ -3,7 +3,7 @@
 **Multiscale Variate-Patch Forecasting with Staged Adaptation**
 Sujato Dutta and Chandrajit Bajaj
 
-[Project page](https://sujato-dutta.github.io/LatentFlow-Project-Page/) · [Preprint](LatentFlow.pdf) · [Research code](https://github.com/CVC-Lab/LatentFlow-Research)
+[Project page](https://sujato-dutta.github.io/LatentFlow-Project-Page/) · [Research code](https://github.com/CVC-Lab/LatentFlow-Research)
 
 The project page is a static site. Open `index.html` directly or serve this directory with `python -m http.server 8000`. GitHub Pages serves the root of `main`.
 
